@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Produtos Flow — marcar produtos no YouTube Studio
 // @namespace    produtos-flow.cortes
-// @version      1.19.0
+// @version      1.21.1
 // @description  Escolhe produtos ligados ao convidado e ao assunto do corte, marca no Studio, distribui os tempos e PARA para conferência humana. Não salva nada sozinho. Sem IA.
 // @match        https://studio.youtube.com/*
 // @grant        GM_xmlhttpRequest
@@ -12,6 +12,7 @@
 // @grant        unsafeWindow
 // @connect      www.youtube.com
 // @connect      pt.wikipedia.org
+// @connect      raw.githubusercontent.com
 // @run-at       document-idle
 // @noframes
 // @homepageURL  https://github.com/erikbrasil/produtos-flow
@@ -34,7 +35,7 @@
 
 (function () {
   'use strict';
-  const VERSAO = '1.19.0';
+  const VERSAO = '1.21.1';
 
   // ====================================================================================
   //  LISTAS — para acrescentar convidado ou tema, copie um bloco e troque os textos.
@@ -336,6 +337,9 @@
     { chaves: ['populis*', 'demagog*', 'totalitar*', 'propaganda politica'], buscas: [['Livro A Revolução dos Bichos', [['revolucao dos bichos']]], ['Livro 1984 George Orwell', [['1984'], ['orwell']]]] },
     { chaves: ['democracia', 'ditadura', 'autoritar*', 'golpe*', 'eleic*'], buscas: [['Como as Democracias Morrem', [['democracias morrem']]]] },
     { chaves: ['inflacao', 'banco central', 'taxa selic', 'selic', 'pib', 'recessao', 'economia brasileira'], buscas: [['Livro economia brasileira', [['livro'], ['economia', 'economic*']]], ['Economia Numa Única Lição', [['unica licao']]]] },
+    { chaves: ['keynes', 'keynesian*'], buscas: [['Teoria Geral do Emprego do Juro e da Moeda Keynes', [['keynes']]]] },
+    { chaves: ['industrializ*', 'desindustrializ*', 'desenvolvimentis*', 'politica industrial', 'protecionis*'], buscas: [['Chutando a Escada Ha-Joon Chang', [['chutando a escada']]], ['Livro desenvolvimento econômico', [['livro'], ['desenvolviment*', 'industrializ*']]]] },
+    { chaves: ['terapia de choque', 'isabella weber', 'isabela weber'], buscas: [['Como a China Escapou da Terapia de Choque', [['terapia de choque']]]] },
     { chaves: ['bitcoin', 'cripto*', 'blockchain'], buscas: [['Livro bitcoin', [['bitcoin', 'cripto*']]]] },
     { chaves: ['china', 'chines*', 'xi jinping'], buscas: [['Livro China', [['livro'], ['china', 'chines*']]]] },
     { chaves: ['russia', 'putin', 'ucrania'], buscas: [['Livro Rússia Putin', [['livro'], ['russia', 'putin']]]] },
@@ -343,7 +347,7 @@
     { chaves: ['israel', 'palestin*', 'gaza', 'hamas', 'oriente medio'], buscas: [['Livro Oriente Médio', [['livro'], ['oriente medio', 'israel', 'palestin*']]], ['Livro Palestina', [['livro'], ['palestin*', 'gaza']]]] },
     { chaves: ['estados unidos', 'eua', 'trump', 'americano*'], buscas: [['Livro Estados Unidos história', [['livro'], ['estados unidos', 'america*']]]] },
     { chaves: ['escola*', 'educacao', 'professor*', 'ensino', 'universidade*', 'faculdade*'], buscas: [['Livro educação no Brasil', [['livro'], ['educac*', 'ensino', 'escola']]]] },
-    { chaves: ['ansiedade', 'depressao', 'terapia', 'psicolog*', 'saude mental', 'burnout'], buscas: [['Livro ansiedade', [['livro'], ['ansiedade', 'mente', 'emoc*']]]] },
+    { chaves: ['ansiedade', 'depressao', 'fazer terapia', 'faco terapia', 'terapeuta*', 'psicolog*', 'saude mental', 'burnout'], buscas: [['Livro ansiedade', [['livro'], ['ansiedade', 'mente', 'emoc*']]]] },
     { chaves: ['filosof*', 'nietzsche', 'platao', 'aristoteles', 'socrates', 'estoic*', 'seneca'], buscas: [['Livro filosofia', [['livro'], ['filosof*', 'estoic*']]], ['Meditações Marco Aurélio', [['meditacoes'], ['marco aurelio']]]] },
     { chaves: ['biblia', 'deus', 'igreja*', 'jesus', 'fe crista'], buscas: [['Bíblia Sagrada', [['biblia']]]] },
     { chaves: ['celular*', 'redes sociais', 'rede social', 'tiktok', 'instagram', 'vicio em tela', 'dopamina'], buscas: [['Livro Nação Dopamina', [['dopamina']]], ['Livro vício em redes sociais', [['livro'], ['redes sociais', 'digital', 'celular']]]] },
@@ -358,6 +362,56 @@
     { chaves: ['guerra mundial', 'nazis*', 'hitler', 'segunda guerra'], buscas: [['Livro Segunda Guerra Mundial', [['livro'], ['segunda guerra', 'guerra mundial']]]] },
     { chaves: ['crime*', 'faccao', 'faccoes', 'pcc', 'comando vermelho', 'trafic*', 'seguranca publica'], buscas: [['Livro crime organizado', [['livro'], ['crime', 'faccao', 'pcc', 'trafico']]]] },
   ];
+  // AUTORES FAMOSOS: basta o nome ser falado UMA vez no corte para o livro principal entrar na lista.
+  // (nome inteiro ou sobrenome que não confunde; "Hamilton" sozinho seria o piloto, por isso "alexander hamilton")
+  const AUTORES = [
+    { nome: 'Keynes', chaves: ['keynes'], busca: 'Teoria Geral do Emprego do Juro e da Moeda Keynes', exige: [['keynes']] },
+    { nome: 'Karl Marx', chaves: ['karl marx', 'marx'], busca: 'O Capital Karl Marx', exige: [['marx']] },
+    { nome: 'Adam Smith', chaves: ['adam smith'], busca: 'A Riqueza das Nações Adam Smith', exige: [['riqueza das nacoes', 'adam smith']] },
+    { nome: 'Celso Furtado', chaves: ['celso furtado'], busca: 'Formação Econômica do Brasil Celso Furtado', exige: [['furtado']] },
+    { nome: 'Piketty', chaves: ['piketty', 'pikety', 'picket'], busca: 'O Capital no Século XXI Piketty', exige: [['piketty']] },
+    { nome: 'Hayek', chaves: ['hayek'], busca: 'O Caminho da Servidão Hayek', exige: [['caminho da servidao', 'hayek']] },
+    { nome: 'Mises', chaves: ['mises', 'von mises'], busca: 'As Seis Lições Mises', exige: [['mises']] },
+    { nome: 'Milton Friedman', chaves: ['milton friedman', 'friedman'], busca: 'Capitalismo e Liberdade Milton Friedman', exige: [['friedman']] },
+    { nome: 'Ha-Joon Chang', chaves: ['ha joon chang', 'joon chang'], busca: 'Chutando a Escada Ha-Joon Chang', exige: [['chutando a escada', 'ha joon', 'chang']] },
+    { nome: 'Alexander Hamilton', chaves: ['alexander hamilton'], busca: 'O Federalista Hamilton', exige: [['federalista']] },
+    { nome: 'Giovanni Arrighi', chaves: ['arrighi', 'giovanni arrigo'], busca: 'O Longo Século XX Arrighi', exige: [['longo seculo']] },
+    { nome: 'Maquiavel', chaves: ['maquiavel'], busca: 'O Príncipe Maquiavel', exige: [['principe'], ['maquiavel']] },
+    { nome: 'Sun Tzu', chaves: ['sun tzu'], busca: 'A Arte da Guerra Sun Tzu', exige: [['arte da guerra']] },
+    { nome: 'Nietzsche', chaves: ['nietzsche', 'nietzche', 'nitche'], busca: 'Assim Falou Zaratustra Nietzsche', exige: [['nietzsche', 'zaratustra']] },
+    { nome: 'Platão', chaves: ['platao'], busca: 'A República Platão', exige: [['platao']] },
+    { nome: 'Aristóteles', chaves: ['aristoteles'], busca: 'Ética a Nicômaco Aristóteles', exige: [['aristoteles']] },
+    { nome: 'Marco Aurélio', chaves: ['marco aurelio'], busca: 'Meditações Marco Aurélio', exige: [['meditacoes']] },
+    { nome: 'Sêneca', chaves: ['seneca'], busca: 'Sobre a Brevidade da Vida Sêneca', exige: [['seneca']] },
+    { nome: 'Dostoiévski', chaves: ['dostoievski', 'dostoiewski', 'dostoyevsky'], busca: 'Crime e Castigo Dostoiévski', exige: [['crime e castigo']] },
+    { nome: 'George Orwell', chaves: ['orwell'], busca: '1984 George Orwell', exige: [['orwell']] },
+    { nome: 'Yuval Harari', chaves: ['harari'], busca: 'Sapiens Yuval Noah Harari', exige: [['sapiens']] },
+    { nome: 'Olavo de Carvalho', chaves: ['olavo de carvalho'], busca: 'O Mínimo que Você Precisa Saber para Não Ser um Idiota', exige: [['olavo']] },
+    { nome: 'Gilberto Freyre', chaves: ['gilberto freyre', 'freyre'], busca: 'Casa-Grande e Senzala Gilberto Freyre', exige: [['casa grande', 'casa-grande']] },
+    { nome: 'Sérgio Buarque', chaves: ['sergio buarque'], busca: 'Raízes do Brasil Sérgio Buarque de Holanda', exige: [['raizes do brasil']] },
+    { nome: 'Darcy Ribeiro', chaves: ['darcy ribeiro'], busca: 'O Povo Brasileiro Darcy Ribeiro', exige: [['povo brasileiro']] },
+    { nome: 'Raymundo Faoro', chaves: ['faoro'], busca: 'Os Donos do Poder Raymundo Faoro', exige: [['donos do poder']] },
+    { nome: 'Thomas Sowell', chaves: ['sowell'], busca: 'Thomas Sowell livro', exige: [['sowell']] },
+    { nome: 'Jordan Peterson', chaves: ['jordan peterson'], busca: '12 Regras para a Vida Jordan Peterson', exige: [['regras para a vida']] },
+    { nome: 'Napoleon Hill', chaves: ['napoleon hill'], busca: 'Mais Esperto que o Diabo Napoleon Hill', exige: [['napoleon hill', 'esperto que o diabo']] },
+    { nome: 'Kiyosaki', chaves: ['kiyosaki', 'pai rico'], busca: 'Pai Rico Pai Pobre', exige: [['pai rico']] },
+    { nome: 'Freud', chaves: ['freud'], busca: 'A Interpretação dos Sonhos Freud', exige: [['freud']] },
+    { nome: 'Carl Jung', chaves: ['carl jung'], busca: 'O Homem e Seus Símbolos Jung', exige: [['jung']] },
+    { nome: 'Bauman', chaves: ['bauman'], busca: 'Modernidade Líquida Bauman', exige: [['modernidade liquida']] },
+    { nome: 'Foucault', chaves: ['foucault', 'foucalt'], busca: 'Vigiar e Punir Foucault', exige: [['vigiar e punir']] },
+    { nome: 'Paulo Freire', chaves: ['paulo freire'], busca: 'Pedagogia do Oprimido Paulo Freire', exige: [['pedagogia do oprimido']] },
+    { nome: 'Machado de Assis', chaves: ['machado de assis'], busca: 'Dom Casmurro Machado de Assis', exige: [['dom casmurro']] },
+    { nome: 'Kafka', chaves: ['kafka'], busca: 'A Metamorfose Kafka', exige: [['metamorfose']] },
+    { nome: 'Tolkien', chaves: ['tolkien'], busca: 'O Senhor dos Anéis Tolkien', exige: [['senhor dos aneis']] },
+    { nome: 'Stephen Hawking', chaves: ['hawking'], busca: 'Uma Breve História do Tempo Hawking', exige: [['breve historia do tempo']] },
+    { nome: 'Carl Sagan', chaves: ['carl sagan', 'sagan'], busca: 'Cosmos Carl Sagan', exige: [['sagan']] },
+    { nome: 'Darwin', chaves: ['darwin'], busca: 'A Origem das Espécies Darwin', exige: [['origem das especies']] },
+  ];
+  function autoresDaFala(texto, segs) {
+    if (!texto) return [];
+    return AUTORES.map(a => ({ ...a, n: frequencia(texto, a.chaves) })).filter(a => a.n > 0)
+      .sort((x, y) => y.n - x.n).slice(0, 5).map(a => ({ ...a, tempo: momentoNaFala(segs || [], a.chaves) }));
+  }
   // Trecho de propaganda no fim do corte ("acessa esse QR code", "cupom") não conta como assunto.
   function semPropaganda(segs) {
     if (!segs || !segs.length) return segs || [];
@@ -367,11 +421,13 @@
   }
   const FRASE_VAZIAS = new Set(('pela pelo pelas pelos modo geral area dela dele deles delas toda todo vez vezes jeito forma fala falar ' +
     'sobre assim aqui isso essa esse cara caras irmao velho mano galera tipo onde quando porque entao mesmo mesma deus ceu').split(' '));
+  // palavrão e xingamento não viram busca ("livro segue de otário")
+  const PALAVROES = new Set('otario otarios otaria idiota idiotas burro burros burra imbecil imbecis babaca babacas merda merdas porra caralho foda fodase foder puta putas cacete bosta'.split(' '));
   // Expressões repetidas na fala ("mercado de capitais", "recuperação judicial"), sem dicionário.
   function expressoesDaFala(texto) {
     const ws = norm(texto).split(' ');
     const cont = new Map();
-    const forte = w => w && w.length >= 4 && !/\d/.test(w) && !VAZIAS.has(w) && !FALA_VAZIAS.has(w) && !FRASE_VAZIAS.has(w);
+    const forte = w => w && w.length >= 4 && !/\d/.test(w) && !VAZIAS.has(w) && !FALA_VAZIAS.has(w) && !FRASE_VAZIAS.has(w) && !PALAVROES.has(w);
     const liga = w => /^(de|da|do|dos|das)$/.test(w);
     const soma = k => cont.set(k, (cont.get(k) || 0) + 1);
     for (let i = 0; i < ws.length - 1; i++) {
@@ -579,6 +635,29 @@
   // Com horários ("00:01:02,345 --> 00:01:05,000" ou "00;01;02;10 - 00;01;05;00") cada trecho já vem com o segundo
   // em que é falado; texto puro vira frases com posição proporcional (igual à legenda do YouTube).
   function lerArquivoTranscricao(texto) {
+    const r = lerArquivoTranscricao0(texto);
+    if (!r) return r;
+    // duração do vídeo escrita no arquivo ("Duração: 11:47", do programa de transcrição) e o último segundo falado
+    const d = /^\s*Dura[çc][ãa]o\s*:\s*(\d{1,2}(?::\d{2}){1,2})\s*$/im.exec(String(texto || ''));
+    if (d) r.duracao = d[1].split(':').map(Number).reduce((n, x) => n * 60 + x, 0);
+    if (r.comTempo && r.segs.length) r.ultimaFala = Math.max(...r.segs.map(s => (Number.isFinite(s.fim) && s.fim - s.ini < 60 ? s.fim : s.ini)));
+    return r;
+  }
+  // A transcrição é deste vídeo? Compara com a duração do vídeo aberto no Studio.
+  // ok: true (bate), false (é de outro vídeo), null (não dá para saber)
+  function conferirDuracao(dados, durVideo) {
+    if (!dados || !Number.isFinite(durVideo) || durVideo < 20) return { ok: null };
+    const mm = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+    if (Number.isFinite(dados.duracao)) {
+      return Math.abs(dados.duracao - durVideo) <= 3 ? { ok: true, exata: true } : { ok: false, exata: true, motivo: 'a transcrição é de um vídeo de ' + mm(dados.duracao) + ', e este vídeo tem ' + mm(durVideo) };
+    }
+    if (Number.isFinite(dados.ultimaFala)) {
+      if (dados.ultimaFala > durVideo + 3) return { ok: false, motivo: 'a transcrição vai até ' + mm(dados.ultimaFala) + ', e este vídeo tem só ' + mm(durVideo) };
+      if (durVideo - dados.ultimaFala <= 10) return { ok: true };
+    }
+    return { ok: null };
+  }
+  function lerArquivoTranscricao0(texto) {
     let bruto = String(texto || '').replace(/\r/g, '');
     // pedido pronto pro ChatGPT (programa de transcrição): pula as instruções e fica só com a TRANSCRIÇÃO
     const cab = /^\s*TRANSCRI[ÇC][ÃA]O\b.*$/im.exec(bruto);
@@ -588,7 +667,7 @@
     if (comColchete.length >= 3) {
       const seg = t => t.split(':').map(Number).reduce((n, x) => n * 60 + x, 0);
       const segs = comColchete.map(m => ({ ini: seg(m[1]), texto: m[2].trim() }));
-      segs.forEach((x, i) => { x.fim = segs[i + 1] ? segs[i + 1].ini : x.ini + 30; });
+      segs.forEach((x, i) => { x.fim = segs[i + 1] ? segs[i + 1].ini : x.ini + 3; });
       return { comTempo: true, segs };
     }
     const linhas = bruto.split('\n');
@@ -723,7 +802,7 @@
     const fora = new Set(ignorar.filter(Boolean));
     const cont = new Map();
     for (const w of norm(texto).split(' ')) {
-      if (w.length < 5 || /\d/.test(w) || VAZIAS.has(w) || FALA_VAZIAS.has(w) || fora.has(w)) continue;
+      if (w.length < 5 || /\d/.test(w) || VAZIAS.has(w) || FALA_VAZIAS.has(w) || PALAVROES.has(w) || fora.has(w)) continue;
       cont.set(w, (cont.get(w) || 0) + 1);
     }
     // junta plural/singular simples ("bancos" + "banco")
@@ -731,19 +810,50 @@
     return [...cont].filter(([, n]) => n >= 3).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([w]) => w);
   }
 
-  // LIVROS CITADOS na fala: o que vem depois de "o livro", "a obra", "livro chamado"… até a pontuação.
-  const INICIO_RUIM = /^(que|e|é|foi|um|uma|isso|esse|essa|dele|dela|meu|minha|seu|sua|novo|nova|inteiro|todo|toda|aqui|ali|lá|né|tá|pra|para|de|do|da|no|na)\b/i;
+  // LIVROS CITADOS na fala: o que vem depois de "o livro", "livro chamado", "o livro do professor Fulano"… até a pontuação.
+  // (o fim "(?=\s|$)" no lugar de \b é de propósito: \b não funciona depois de letra com acento, e "é escrava" passava)
+  const INICIO_RUIM = /^(que|e|é|foi|um|uma|isso|esse|essa|dele|dela|meu|minha|seu|sua|novo|nova|inteiro|todo|toda|aqui|ali|lá|né|tá|pra|para|de|do|da|dos|das|no|na|ele|ela|eu|você|vc|aí|então|mas|só|também|tem|teve|era|está)(?=\s|$)/i;
+  const AUTOR_ANTES = /^(?:d[oae]s?\s+)(?:(?:professor|professora|prof|economista|autor|autora|escritor|escritora|filósofo|filosofo|historiador|historiadora|jornalista|doutor|doutora|dr|dra)\.?\s+)?((?:[A-ZÁÉÍÓÚÂÊÔÃÕ][\wÀ-ú'’-]+)(?:\s+(?:d[aeo]s?\s+)?[A-ZÁÉÍÓÚÂÊÔÃÕ][\wÀ-ú'’-]+){0,3})/;
+  // nome de autor pela raiz, para aguentar erro da transcrição ("Fiore" acha "Fiori", "Arrigo" acha "Arrighi")
+  const raizNome = w => (w.length >= 5 ? w.slice(0, Math.max(4, Math.min(5, w.length - 1))) + '*' : w);
   function livrosCitados(segs) {
     const out = [], vistos = new Set();
-    const re = /\b(?:o |um |seu |meu |esse |nesse |no )?(?:livro|obra|best[- ]?seller)\s+(?:chamad[oa]\s+|que se chama\s+|intitulad[oa]\s+)?["“'‘]?([^,.;:!?"”’\n]{3,60})/gi;
+    // m[1] = palavra-chave, m[2] = "chamado/intitulado" (se houver), m[3] = aspas (se houver), m[4] = o resto
+    const re = /\b(?:o |um |seu |meu |esse |nesse |no )?(livro|obra|best[- ]?seller)\s+((?:[a-zà-ú]+\s+){0,2}?(?:chamad[oa]|que se chama|intitulad[oa])\s+)?(["“'‘])?([^,.;:!?"”’\n]{3,60})/gi;
     for (const sg of segs) {
       let m;
+      re.lastIndex = 0;
       while ((m = re.exec(sg.texto))) {
-        let t = m[1].trim().split(/\s+(?:e|que|mas|porque|aí|então|né|tá|foi|é|era|onde|quando|pra|para)\s+/i)[0].split(/\s+/).slice(0, 6).join(' ');
-        if (INICIO_RUIM.test(t) || palavrasFortes(t).length < 1) continue;
+        const chave = m[1].toLowerCase(), comNome = !!m[2], comAspas = !!m[3];
+        const antes = sg.texto.slice(0, m.index + m[0].toLowerCase().indexOf(chave));
+        // "mão de obra", "obra do metrô": "obra" só vale como livro com "chamada"/"intitulada" ou entre aspas
+        if (chave === 'obra' && (/m[ãa]os?\s+de\s*$/i.test(antes) || (!comNome && !comAspas))) continue;
+        const resto = m[4].trim();
+        // "o livro da Isabela Weber", "o livro do professor Fiore": vira busca pelo AUTOR
+        const autor = !comNome && !comAspas ? AUTOR_ANTES.exec(resto) : null;
+        if (autor) {
+          const nome = autor[1].trim();
+          const fortes = palavrasFortes(nome).filter(w => !/^d[aeo]s?$/.test(w));
+          const k = norm(nome);
+          if (!fortes.length || k.length < 4 || vistos.has(k)) continue;
+          vistos.add(k); out.push({ titulo: nome, tempo: Math.floor(sg.ini), autor: true, exige: fortes.slice(0, 3).map(w => [raizNome(w)]) });
+          // "…do Giovanni Arrigo que chama O Longo Século XX": o título também vira busca
+          const tm = /^\s*,?\s*(?:que\s+(?:se\s+)?chama|chamad[oa]|intitulad[oa])\s+(.{3,60})$/i.exec(resto.slice(autor.index + autor[0].length));
+          if (tm) {
+            const tt = tm[1].trim().split(/\s+(?:e|que|mas|porque|aí|então|né|tá|foi|é|era|onde|quando|pra|para|ele|ela)\s+/i)[0].split(/\s+/).slice(0, 6).join(' ');
+            const ft = palavrasFortes(tt).filter(w => !VAZIAS.has(w) && !FALA_VAZIAS.has(w));
+            if (ft.length && !INICIO_RUIM.test(tt) && !vistos.has(norm(tt))) { vistos.add(norm(tt)); out.push({ titulo: tt, tempo: Math.floor(sg.ini), exige: ft.slice(0, 2).map(w => [w.length > 4 ? w.slice(0, w.length - 1) + '*' : w]) }); }
+          }
+          continue;
+        }
+        let t = resto.split(/\s+(?:e|que|mas|porque|aí|então|né|tá|foi|é|era|onde|quando|pra|para|ele|ela)\s+/i)[0].split(/\s+/).slice(0, 6).join(' ');
+        if (INICIO_RUIM.test(t)) continue;
+        const fortes = palavrasFortes(t).filter(w => !VAZIAS.has(w) && !FALA_VAZIAS.has(w));
+        if (!fortes.length) continue;
         const k = norm(t);
         if (k.length < 4 || vistos.has(k)) continue;
-        vistos.add(k); out.push({ titulo: t, tempo: Math.floor(sg.ini) });
+        // título: as 2 primeiras palavras fortes precisam estar no nome do produto
+        vistos.add(k); out.push({ titulo: t, tempo: Math.floor(sg.ini), exige: fortes.slice(0, 2).map(w => [w.length > 4 ? w.slice(0, w.length - 1) + '*' : w]) });
       }
     }
     return out.slice(0, 6);
@@ -826,6 +936,7 @@
   // nome de uma palavra só ("Rubão") tem muito xará: o produto precisa ter também palavra do assunto
   const umaPalavra = c => !c.extra && c.desconhecido && norm(c.nome.replace(/\(.*\)/, '')).split(' ').length === 1;
 
+  const GENERICAS = new Set('estado estados governo governos pais paises sistema mercado politica politicas sociedade economia populacao regra regras lei leis empresa empresas pessoa pessoas mundo publico publica segundos minuto minutos dias'.split(' '));
   function planoDeBuscas(det, coringas) {
     const fila = [];
     // o que a pessoa digitou em "Assunto do corte" vem antes de tudo
@@ -847,7 +958,12 @@
     for (const l of det.livros || []) {
       const fortes = palavrasFortes(l.titulo).slice(0, 4);
       if (fortes.length < 1) continue;
-      fila.push({ busca: 'livro ' + l.titulo, exige: [[fortes[0].length > 4 ? fortes[0].slice(0, fortes[0].length - 1) + '*' : fortes[0]]], recusa: RECUSA_LIVRO, origem: 'citado', rotulo: 'livro citado na fala', chaves: fortes, tempo: l.tempo });
+      const exige = l.exige && l.exige.length ? l.exige : [[fortes[0].length > 4 ? fortes[0].slice(0, fortes[0].length - 1) + '*' : fortes[0]]];
+      fila.push({ busca: 'livro ' + l.titulo, exige, recusa: RECUSA_LIVRO, origem: 'citado', rotulo: l.autor ? 'livro do autor citado' : 'livro citado na fala', chaves: fortes, tempo: l.tempo });
+    }
+    // autores famosos falados no corte (Keynes, Marx, Maquiavel…): o livro principal de cada um
+    for (const a of autoresDaFala(det.falaTexto, det.segsFala)) {
+      fila.push({ busca: a.busca, exige: a.exige, recusa: RECUSA_LIVRO, origem: 'citado', rotulo: 'livro do autor citado', chaves: a.chaves, tempo: a.tempo });
     }
     // ASSUNTOS DA FALA: o que o corte mais repete, cada um com o momento em que é falado
     for (const a of det.assuntos || []) {
@@ -860,8 +976,9 @@
     const expr = det.falaTexto ? expressoesDaFala(det.falaTexto).filter(x => x.n >= 3).map(x => x.frase.split(' ')) : [];
     const emExpressao = w => expr.some(ws => ws.includes(w));
     if (det.falaTexto && (det.fala || []).length) {
-      for (const w of (det.fala || []).filter(w => !emExpressao(w)).slice(0, 3)) {
-        const ex = [[w.length > 4 ? w.slice(0, Math.max(4, w.length - 2)) + '*' : w]];
+      // palavra genérica sozinha ("estado", "governo") traz qualquer coisa: fica de fora
+      for (const w of (det.fala || []).filter(w => !emExpressao(w) && !GENERICAS.has(w)).slice(0, 3)) {
+        const ex = [[w.length > 5 ? w.slice(0, Math.max(5, w.length - 2)) + '*' : w]];
         fila.push({ busca: 'livro ' + w, exige: ex, recusa: RECUSA_LIVRO, origem: 'fala', rotulo: 'palavra mais falada', chaves: [w], tempo: momentoNaFala(det.segsFala || [], [w]) });
         fila.push({ busca: w, exige: ex, recusa: ['adesivo', 'capinha', 'case', 'pelicula'], origem: 'fala', rotulo: 'palavra mais falada', chaves: [w], tempo: momentoNaFala(det.segsFala || [], [w]) });
       }
@@ -942,6 +1059,18 @@
     if (!k) return norm(a) === norm(b);
     return x.slice(0, k).join(' ') === y.slice(0, k).join(' ');
   }
+  // "Aprovado antes" só volta se tiver ligação com ESTE corte: alguma palavra do produto é falada
+  // (ou está no título). Sem isso, um jogo aprovado num corte de economia voltava em todos os outros.
+  // Sem transcrição, só vale o que foi aprovado no MESMO episódio.
+  function aprovadosQueValem(lista, textoCorte, temFala) {
+    const texto = ' ' + norm(textoCorte) + ' ';
+    return (lista || []).filter(a => {
+      const ws = [...new Set([...palavrasFortes(a.nome || ''), ...palavrasFortes(a.busca || '')])]
+        .filter(w => w.length >= 4 && !VAZIAS.has(w) && !FALA_VAZIAS.has(w) && !SEM_PESO.includes(w) && !/^\d+$/.test(w));
+      if (ws.some(w => texto.includes(' ' + w + ' ') || (w.length >= 6 && texto.includes(' ' + w.slice(0, w.length - 1))))) return true;
+      return !temFala && String(a.chave || '').startsWith('ep:');
+    });
+  }
 
   // Ordem: assunto digitado → livro citado na fala → assuntos da fala → pessoa citada (até 3) → assunto do corte
   // → palavras do título → assunto do episódio → convidado (até 2) → coringa.
@@ -961,7 +1090,7 @@
         }
       };
       pega(achados.filter(p => p.origem === 'citado' && p.rotulo === 'assunto digitado'), alvo);
-      pega(achados.filter(p => p.origem === 'citado' && p.rotulo === 'livro citado na fala'), alvo);
+      pega(achados.filter(p => p.origem === 'citado' && /^livro (citado na fala|do autor citado)$/.test(p.rotulo)), alvo);
       pega(achados.filter(p => p.origem === 'aprovado'), Math.min(alvo, out.length + 4)); // já aprovados por vocês
       // convidado que É o produto (Vinheteiro → teclado/piano): até 4 vagas, logo no começo
       pega(achados.filter(p => p.origem === 'convidado-produto'), Math.min(alvo, out.length + 4));
@@ -1042,7 +1171,7 @@
   const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { pedidoChatGPT, lerRespostaChatGPT, lerArquivoTranscricao, nomesNoCorte, planoPorFala, assuntosDaFala, expressoesDaFala, semPropaganda, MAPA_FALA, livrosCitados, momentoNaFala, atribuirTrechos, palavrasDaFala, frequencia, palavrasDoTitulo, produtosParaCobrir, cobertura, ehPessoa, repetido, CITADOS, CORINGAS_PADRAO, norm, tem, detectar, planoDeBuscas, aceita, escolher, planoDeTempos, linkEpisodio, nomeDoEpisodio, nomesDoEpisodio, titulo1, limparDescricao, lerExtras, CONVIDADOS, TEMAS, INDISPONIVEL };
+    module.exports = { pastaDoEndereco, itensDaListagem, urlDoEndereco, versaoMaior, aprovadosQueValem, acharTranscricaoNaPasta, conferirDuracao, pedidoChatGPT, lerRespostaChatGPT, lerArquivoTranscricao, nomesNoCorte, planoPorFala, assuntosDaFala, expressoesDaFala, semPropaganda, MAPA_FALA, livrosCitados, momentoNaFala, atribuirTrechos, palavrasDaFala, frequencia, palavrasDoTitulo, produtosParaCobrir, cobertura, ehPessoa, repetido, CITADOS, CORINGAS_PADRAO, norm, tem, detectar, planoDeBuscas, aceita, escolher, planoDeTempos, linkEpisodio, nomeDoEpisodio, nomesDoEpisodio, titulo1, limparDescricao, lerExtras, CONVIDADOS, TEMAS, INDISPONIVEL };
     return;
   }
 
@@ -1098,7 +1227,17 @@
   // Título com TESTE A/B: o campo normal pode sumir ou virar vários títulos (A, B, C).
   // Junta todos os títulos que achar; se não achar nenhum campo, usa o nome do vídeo
   // na barra da esquerda e, por último, o título público do vídeo (oEmbed).
+  // Título provisório do rascunho ("INSIRA UM TÍTULO ⬇ PREENCHER DESCRIÇÃO", "Sem título"…) não serve para buscar
+  // produto ("insira"): aí o título vem do NOME DO ARQUIVO do vídeo, que é o título de verdade.
+  const TITULO_PROVISORIO = /insira um t[ií]tulo|preencher descri[cç][aã]o|^\s*(sem t[ií]tulo|untitled|novo v[ií]deo)\s*$/i;
   async function lerTitulo() {
+    const t = await lerTitulo0();
+    if (t && !t.split(' | ').every(x => TITULO_PROVISORIO.test(x))) return t.split(' | ').filter(x => !TITULO_PROVISORIO.test(x)).join(' | ');
+    const arq = nomeArquivoDoVideo();
+    if (arq) { registrar('Título provisório no Studio: usando o nome do arquivo como título — ' + arq); return arq; }
+    return TITULO_PROVISORIO.test(t || '') ? '' : (t || '');
+  }
+  async function lerTitulo0() {
     const visto = new Set(), titulos = [];
     const add = t => { t = String(t || '').replace(/\s+/g, ' ').trim(); if (t && t.length > 3 && !visto.has(t)) { visto.add(t); titulos.push(t); } };
     add(textoDe(campo('titulo')));
@@ -1304,11 +1443,9 @@
         if (e.gerando) {
           // YouTube ainda gerando: pergunta uma vez se espera; depois tenta de novo a cada 30 s recarregando a página
           const t0 = Number(GM_getValue('pf-ir-legenda-t0', 0)) || Date.now();
-          let esperar = GM_getValue('pf-ir-legenda-espera', '') === '1';
-          if (!esperar) {
-            esperar = window.confirm('O YouTube ainda está gerando a legenda automática deste corte (leva alguns minutos depois que o envio termina).\n\nSem a legenda os produtos ficam bem piores.\n\nOK = esperar (tento de novo a cada 30 segundos, por até 15 minutos; pode deixar a aba aberta).\nCancelar = voltar e seguir só pelo título.');
-            if (esperar) { GM_setValue('pf-ir-legenda-espera', '1'); GM_setValue('pf-ir-legenda', id); GM_setValue('pf-ir-legenda-t0', t0); }
-          }
+          // sem caixa de "OK/Cancelar" (ela travava a página inteira): espera sozinho; para sair, clique em ■ Parar
+          const esperar = true;
+          if (GM_getValue('pf-ir-legenda-espera', '') !== '1') { GM_setValue('pf-ir-legenda-espera', '1'); GM_setValue('pf-ir-legenda', id); GM_setValue('pf-ir-legenda-t0', t0); }
           if (esperar && Date.now() - t0 < 15 * 60000) {
             for (let i = 30; i > 0; i -= 5) { if (parar) { GM_setValue('pf-ir-legenda', ''); throw Error('Parado por você.'); } status('Esperando a legenda do YouTube… nova tentativa em ' + i + ' s (' + mmss((Date.now() - t0) / 1000) + ' esperando)'); await espera(5000); }
             location.reload();
@@ -1337,7 +1474,38 @@
     let transcricao = '', segs = null, motivoLegenda = '';
     const idVideo = idDoVideo();
     if (transcricaoArquivo && transcricaoArquivo.id !== (idVideo || location.pathname)) transcricaoArquivo = null; // era de outro vídeo
-    if (!transcricaoArquivo) { try { await carregarDaPasta(false); } catch (e) { registrar('Pasta das transcrições: ' + e.message); } }
+    // achada na pasta antes de o vídeo carregar (sem conferir a duração): procura de novo, agora com a duração
+    if (transcricaoArquivo && transcricaoArquivo.daPasta && !transcricaoArquivo.durConferida && Number.isFinite(duracaoDoVideo())) transcricaoArquivo = null;
+    let erroLeitura = null;
+    if (!transcricaoArquivo) { try { await carregarDaPasta(false); } catch (e) { erroLeitura = e; registrar('Pasta das transcrições: ' + e.message); } }
+    // Tem pasta escolhida mas a transcrição deste vídeo não está lá: NÃO vai sozinho para a legenda do YouTube
+    // (sair da página faz perder a pasta). Avisa, continua procurando a cada minuto e deixa você escolher.
+    if (!transcricaoArquivo && idVideo && GM_getValue('pf-forcar-legenda', '') !== idVideo && !GM_getValue('legenda:' + idVideo, '')) {
+      const hp = await lerPasta().catch(() => null);
+      if (hp) {
+        const base = nomeArquivoDoVideo();
+        const quem = base ? '“' + (base.length > 42 ? base.slice(0, 40) + '…' : base) + '”' : 'deste vídeo';
+        // sem permissão de ler o disco ≠ "não tem a transcrição": diz qual chave ligar
+        const msg = erroLeitura && erroLeitura.semAcesso
+          ? 'O Tampermonkey não deixou ler a pasta "' + hp.name + '". Na página de extensões do navegador, Tampermonkey → Detalhes: ligue "Permitir acesso aos URLs de arquivo" e ponha "Acesso ao site" em "Em todos os sites". Depois aperte F5.'
+          : 'Não achei a transcrição de ' + quem + ' na pasta "' + hp.name + '" (nem nas subpastas). Confiro de novo a cada minuto; quando achar, clique em INICIAR.';
+        registrar('Pasta "' + hp.name + '": sem transcrição de ' + quem + '. Não fui para a legenda do YouTube sozinho.');
+        atualizarFonte(msg); status(msg);
+        agendarNovaProcura(idVideo || location.pathname);
+        acoes(btn('▶ INICIAR', () => rodar(etapaProdutos), 'pf-brilho'), btn('Usar a legenda do YouTube', () => { GM_setValue('pf-forcar-legenda', idVideo); rodar(etapaProdutos); }, 'sec'));
+        return;
+      }
+    }
+    if (GM_getValue('pf-forcar-legenda', '') === idVideo) GM_setValue('pf-forcar-legenda', '');
+    // transcrição de outro vídeo (outro tamanho) deixa todos os tempos errados: não usa
+    if (transcricaoArquivo) {
+      const conf = conferirDuracao(transcricaoArquivo.dados, duracaoDoVideo());
+      if (conf.ok === false) {
+        const nome = transcricaoArquivo.nome;
+        transcricaoArquivo = null; try { atualizarFonte(); } catch {}
+        throw Error('"' + nome + '" não é deste vídeo: ' + conf.motivo + '. Escolha a transcrição certa (Pasta ou Arquivo) ou clique em Legenda YT.');
+      }
+    }
     if (transcricaoArquivo) {
       const durs0 = todos('video').map(v => v.duration).filter(n => Number.isFinite(n) && n > 0);
       const dur = durs0.length ? Math.max(...durs0) : 0;
@@ -1374,6 +1542,9 @@
       }
     } else { motivoLegenda = 'não achei o código do vídeo'; registrar('Não achei o código do vídeo para ler a legenda.'); }
     ultimasFrases = segs;
+    // INICIAR já abre a janela de produtos do Studio (antes de pensar nas sugestões)
+    status('Abrindo a janela de produtos do Studio…');
+    await abrirSeletor();
     const det0 = detectar({ titulo, descricao, tags, tituloEpisodio, extras: cfg.extras, transcricao });
     const wiki = {};
     for (const c of det0.convidados.filter(c => c.desconhecido).slice(0, 2)) {
@@ -1393,7 +1564,9 @@
 
     det.semente = [...(idVideo || titulo)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
     previa.chaves = chavesDeAprendizado(det, idEp || '');
-    det.aprovados = lerAprovados(previa.chaves);
+    const aprovadosTodos = lerAprovados(previa.chaves);
+    det.aprovados = aprovadosQueValem(aprovadosTodos, titulo + ' ' + (transcricao || ''), !!transcricao);
+    if (aprovadosTodos.length > det.aprovados.length) registrar('Aprovados antes que não têm nada a ver com este corte (ficaram de fora): ' + aprovadosTodos.filter(a => !det.aprovados.includes(a)).map(a => a.nome.slice(0, 40)).join('; '));
     if (det.aprovados.length) registrar('Aprovados antes (episódio/convidado/assunto): ' + det.aprovados.map(a => a.nome.slice(0, 40)).join('; '));
     if (det.assuntos && det.assuntos.length) registrar('Assuntos da fala: ' + det.assuntos.map(a => palavrasFortes(a.buscas[0][0]).slice(0, 3).join(' ') + (Number.isFinite(a.tempo) ? ' (' + mmss(a.tempo) + ')' : '')).join('; '));
     const recentes = lerRecentes();
@@ -1459,7 +1632,8 @@
     }
     ultimosEscolhidos = marcados;
     guardarRecentes(marcados.map(p => p.nome));
-    try { guardarAprovados(previa.chaves, marcados); } catch {}
+    // coringa não é "aprovado para este assunto": não entra no aprendizado
+    try { guardarAprovados(previa.chaves, marcados.filter(p => p.origem !== 'coringa')); } catch {}
     const total = contagemMarcados(painel);
     etapa = 'conferir-produtos';
     const pouco = (total ?? 0) < cfg.minimo;
@@ -1505,7 +1679,7 @@
   }
   async function copiarPedidoGPT() {
     const segs = segsDisponiveis();
-    if (!segs) { status('Ainda não tenho a transcrição: escolha Pasta ou Arquivo, ou clique em Começar uma vez para ler a legenda.'); return; }
+    if (!segs) { status('Ainda não tenho a transcrição: escolha Pasta ou Arquivo, ou clique em INICIAR uma vez para ler a legenda.'); return; }
     const titulo = await lerTitulo().catch(() => '');
     const conv = ultimaDeteccao && ultimaDeteccao.convidados && ultimaDeteccao.convidados.length ? 'Convidado: ' + ultimaDeteccao.convidados.join(', ').replace(/ \(do episódio\)/g, '') : '';
     GM_setClipboard(pedidoChatGPT(titulo, segs, conv), 'text');
@@ -1550,7 +1724,7 @@
   }
   async function etapaTempos() {
     let p = painelProdutos();
-    if (!p) throw Error('A janela de produtos fechou. Abra de novo e clique em "Começar".');
+    if (!p) throw Error('A janela de produtos fechou. Abra de novo e clique em "INICIAR".');
     if (p.tipo === 'seletor') {
       const total = contagemMarcados(p.el);
       if (!total) throw Error('Nenhum produto marcado para pôr tempo.');
@@ -1814,19 +1988,125 @@
     GM_setValue('recentes', JSON.stringify(lista));
   }
   // ===== Pasta das transcrições (escolhida uma vez; guardada no navegador) =====
+  // O Tampermonkey pode rodar o script num "mundo" separado da página. A pasta é escolhida e guardada no
+  // MESMO mundo (primeiro o do script, depois o da página). E fica também na memória da aba: mesmo que o
+  // navegador não guarde, ela vale até a aba ser recarregada.
   const janela = (typeof unsafeWindow !== 'undefined' && unsafeWindow) || window;
-  function bancoPasta() {
+  const MUNDOS = [window, janela !== window ? janela : null].filter(Boolean);
+  let pastaMemoria = null, erroPasta = '';
+  function textoErro(e) { return (e && (e.name ? e.name + ': ' : '') + (e.message || '')) || String(e); }
+  function bancoPasta(w, nome = 'produtos-flow-pasta', versao = 2) {
     return new Promise((ok, erro) => {
-      const r = janela.indexedDB.open('produtos-flow', 1);
-      r.onupgradeneeded = () => r.result.createObjectStore('kv');
-      r.onsuccess = () => ok(r.result); r.onerror = () => erro(r.error);
+      const r = w.indexedDB.open(nome, versao);
+      r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains('kv')) r.result.createObjectStore('kv'); };
+      r.onsuccess = () => ok(r.result); r.onerror = () => erro(r.error); r.onblocked = () => erro(Error('banco ocupado em outra aba'));
     });
   }
-  async function guardarPasta(h) { const db = await bancoPasta(); await new Promise((ok, erro) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(h, 'pasta'); t.oncomplete = ok; t.onerror = () => erro(t.error); }); }
-  async function lerPasta() { try { const db = await bancoPasta(); return await new Promise(ok => { const t = db.transaction('kv', 'readonly'); const g = t.objectStore('kv').get('pasta'); g.onsuccess = () => ok(g.result || null); g.onerror = () => ok(null); }); } catch { return null; } }
+  async function guardarPasta(h) {
+    const erros = [];
+    for (const w of MUNDOS) {
+      try {
+        const db = await bancoPasta(w);
+        await new Promise((ok, erro) => { const t = db.transaction('kv', 'readwrite'); t.objectStore('kv').put(h, 'pasta'); t.oncomplete = ok; t.onerror = () => erro(t.error); t.onabort = () => erro(t.error || Error('gravação cancelada')); });
+        erroPasta = ''; registrar('Pasta "' + h.name + '" guardada no navegador.'); return true;
+      } catch (e) { erros.push(textoErro(e)); }
+    }
+    erroPasta = erros.join(' | ');
+    registrar('Não consegui guardar a pasta no navegador (vale só até recarregar a aba): ' + erroPasta);
+    return false;
+  }
+  async function lerPasta() {
+    if (pastaMemoria) return pastaMemoria;
+    // endereço colado (o jeito principal): vale para sempre, sem pergunta do navegador
+    const end = String(GM_getValue('pf-endereco', '') || '').trim();
+    if (end) { pastaMemoria = pastaDoEndereco(end); return pastaMemoria; }
+    for (const w of MUNDOS) for (const [nome, versao] of [['produtos-flow-pasta', 2], ['produtos-flow', 1]]) {
+      try {
+        const db = await bancoPasta(w, nome, versao);
+        if (!db.objectStoreNames.contains('kv')) continue;
+        const r = await new Promise(ok => { const t = db.transaction('kv', 'readonly'); const g = t.objectStore('kv').get('pasta'); g.onsuccess = () => ok(g.result || null); g.onerror = () => ok(null); });
+        if (r && typeof r.entries === 'function') { pastaMemoria = r; return r; }
+      } catch (e) { erroPasta = textoErro(e); }
+    }
+    return null;
+  }
+  // ===== Pasta pelo ENDEREÇO (ex.: C:\Users\Erik\Videos\flow\Postados\Transcrições) =====
+  // Sem janela de pasta e sem "Enviar arquivos": o Tampermonkey lê o disco pelo endereço (precisa da chave
+  // "Permitir acesso aos URLs de arquivo" ligada no Tampermonkey). Lê a LISTA de nomes da pasta e das subpastas
+  // e abre só o arquivo com o nome do vídeo. Cada colega cola o endereço da pasta dele.
+  function limparEndereco(c) { return String(c || '').trim().replace(/^["']+|["']+$/g, '').replace(/[\\/]+$/, ''); }
+  function urlDoEndereco(caminho) {
+    const c = limparEndereco(caminho).replace(/\\/g, '/');
+    if (c.startsWith('//')) return 'file:' + c.split('/').map((p, i) => (i < 2 ? p : encodeURIComponent(p))).join('/'); // \\servidor\pasta
+    return 'file:///' + c.split('/').map((p, i) => (i === 0 && /^[A-Za-z]:$/.test(p) ? p : encodeURIComponent(p))).join('/');
+  }
+  function lerArquivoLocal(caminho, pasta) {
+    const url = urlDoEndereco(caminho) + (pasta ? '/' : '');
+    return new Promise(ok => {
+      try {
+        GM_xmlhttpRequest({
+          method: 'GET', url, timeout: 10000, overrideMimeType: 'text/plain; charset=utf-8',
+          onload: r => ok({ ok: (r.status === 200 || r.status === 0) && !!r.responseText, status: r.status, texto: r.responseText || '' }),
+          onerror: e => ok({ ok: false, erro: (e && (e.error || e.statusText)) || 'sem acesso' }),
+          ontimeout: () => ok({ ok: false, erro: 'demorou demais' }),
+        });
+      } catch (e) { ok({ ok: false, erro: textoErro(e) }); }
+    });
+  }
+  // lista que o navegador gera para uma pasta (file:///…/): addRow("nome","url",é_pasta,tamanho,"…",data,"…")
+  function itensDaListagem(html) {
+    const out = [];
+    for (const m of String(html || '').matchAll(/addRow\(("(?:[^"\\]|\\.)*"),\s*("(?:[^"\\]|\\.)*"),\s*(\d)(?:\s*,\s*(\d+)\s*,\s*"(?:[^"\\]|\\.)*"\s*,\s*(\d+))?/g)) {
+      let nome; try { nome = JSON.parse(m[1]); } catch { continue; }
+      if (!nome || nome === '..') continue;
+      out.push({ nome, pasta: m[3] === '1', data: m[5] ? Number(m[5]) * 1000 : 0 });
+    }
+    return out;
+  }
+  function pastaDoEndereco(caminho) {
+    const limpo = limparEndereco(caminho);
+    return {
+      kind: 'directory', name: limpo.split(/[\\/]/).pop() || limpo, endereco: limpo,
+      async *entries() {
+        const r = await lerArquivoLocal(limpo, true);
+        if (!r.ok) { const e = Error('não consegui ler a pasta "' + limpo + '" (' + (r.erro || 'código ' + r.status) + ')'); e.semAcesso = true; throw e; }
+        for (const it of itensDaListagem(r.texto)) {
+          const cam = limpo + '\\' + it.nome;
+          if (it.pasta) yield [it.nome, pastaDoEndereco(cam)];
+          // só a DATA vem da lista; o texto só é lido se este for o arquivo do vídeo
+          else yield [it.nome, { kind: 'file', name: it.nome, getFile: async () => ({ name: it.nome, lastModified: it.data, async text() { const a = await lerArquivoLocal(cam); if (!a.ok) throw Error('não li ' + it.nome); return a.texto; } }) }];
+        }
+      },
+      queryPermission: async () => 'granted', requestPermission: async () => 'granted',
+    };
+  }
+  // Pasta escolhida pela janela comum (input de pasta): monta uma "pasta" de mentira com os arquivos escolhidos,
+  // com o mesmo jeito de ler (entries/getFile) da pasta de verdade. Não vê arquivos criados depois.
+  function pastaDeArquivos(files) {
+    const raiz = { kind: 'directory', name: '', filhos: new Map() };
+    for (const f of files) {
+      const partes = String(f.webkitRelativePath || f.name).split('/');
+      if (!raiz.name) raiz.name = partes.length > 1 ? partes[0] : 'pasta';
+      let no = raiz;
+      for (const p of partes.slice(1, -1)) { if (!no.filhos.has(p)) no.filhos.set(p, { kind: 'directory', name: p, filhos: new Map() }); no = no.filhos.get(p); }
+      no.filhos.set(partes[partes.length - 1], { kind: 'file', name: f.name, getFile: async () => f });
+    }
+    const vira = no => no.kind === 'file' ? no : {
+      kind: 'directory', name: no.name, deOutroJeito: true,
+      async *entries() { for (const [k, v] of no.filhos) yield [k, vira(v)]; },
+      queryPermission: async () => 'granted', requestPermission: async () => 'granted',
+    };
+    return vira(raiz);
+  }
   async function escolherPasta() {
-    if (!janela.showDirectoryPicker) throw Error('este navegador não deixa escolher pasta (use Chrome, Edge ou Opera)');
-    const h = await janela.showDirectoryPicker({ id: 'produtos-flow-transcricoes', mode: 'read' });
+    const w = MUNDOS.find(x => typeof x.showDirectoryPicker === 'function');
+    if (!w) throw Error('este navegador não deixa escolher pasta (use Chrome, Edge ou Opera)');
+    // abre em "Vídeos" (e não dentro de Transcrições): o certo é escolher a pasta flow, que tem Transcrições e Postados\Transcrições
+    let h;
+    try { h = await w.showDirectoryPicker({ id: 'produtos-flow-pasta', mode: 'read', startIn: 'videos' }); }
+    catch (e) { if (e && e.name === 'AbortError') throw e; registrar('Janela da pasta (1ª tentativa): ' + textoErro(e)); h = await w.showDirectoryPicker({ mode: 'read' }); }
+    pastaMemoria = h;
+    registrar('Pasta escolhida: "' + h.name + '".');
     await guardarPasta(h);
     return h;
   }
@@ -1838,59 +2118,126 @@
       return (await h.requestPermission({ mode: 'read' })) === 'granted';
     } catch { return false; }
   }
+  // "Nome do arquivo" que o Studio mostra (página de detalhes e janela de envio). É por ele que a pasta é procurada.
+  const ROTULO_ARQUIVO = /^\s*(nome do arquivo|nome do ficheiro|file ?name)\s*:?\s*/i;
   function nomeArquivoDoVideo() {
-    const e = umVisivel(todos('#original-filename')) || todos('#original-filename')[0];
-    const t = e ? (e.textContent || '').trim() : '';
-    return t.replace(/\.(mp4|mov|mkv|avi|webm|m4v)$/i, '');
+    const limpa = t => String(t || '').replace(/\s+/g, ' ').trim().replace(ROTULO_ARQUIVO, '').replace(/\.(mp4|mov|mkv|avi|webm|m4v)$/i, '').trim();
+    // 1) o campo do Studio
+    for (const sel of ['#original-filename', '.original-filename', '[id*="filename" i]', '[class*="filename" i]']) {
+      const es = todos(sel), e = umVisivel(es) || es[0];
+      const t = e ? limpa(e.textContent) : '';
+      if (t) return t;
+    }
+    // 2) pelo rótulo "Nome do arquivo": o valor vem logo depois dele
+    for (const r of raizes()) for (const el of r.querySelectorAll('*')) {
+      if (el.children.length || !/^\s*(nome do arquivo|nome do ficheiro|file ?name)\s*:?\s*$/i.test(el.textContent || '')) continue;
+      const prox = el.nextElementSibling || (el.parentElement && el.parentElement.nextElementSibling);
+      const t = prox ? limpa(prox.textContent) : (el.parentElement ? limpa(el.parentElement.textContent) : '');
+      if (t) return t;
+    }
+    return '';
   }
-  // acha na pasta (e subpastas, até 2 níveis) o arquivo de transcrição do vídeo: mesmo nome do arquivo enviado
-  async function acharTranscricaoNaPasta(h, base, titulo) {
+  // acha na pasta (e subpastas, até 2 níveis) o arquivo de transcrição do vídeo.
+  // 1) pelo nome do arquivo enviado (ou pelo título); 2) pela DURAÇÃO do vídeo, que acha mesmo quando o título
+  // no Studio é outro ("JOSÉ KOBORI dando UMA AULA…" × "BRASIL seguiu regras….transcricao.txt").
+  // Transcrição de outro tamanho nunca é usada (evita pegar a do "(2)" ou de outro corte).
+  async function acharTranscricaoNaPasta(h, base, titulo, durVideo) {
     const alvoN = norm(base || ''), tituloN = norm(titulo || '');
     const palavras = t => new Set(norm(t).split(' ').filter(w => w.length >= 3));
-    const pa = palavras(base || titulo || '');
-    const achados = [];
+    const pa = palavras(base || titulo || ''), pt = palavras(titulo || '');
+    const temDur = Number.isFinite(durVideo) && durVideo >= 20;
+    const todosArq = [];
+    // qualquer pasta (cada colega organiza de um jeito): entra até 3 subpastas para dentro; para em 30 mil itens
+    let vistos = 0;
     const varre = async (dir, nivel) => {
       for await (const [nome, item] of dir.entries()) {
-        if (item.kind === 'directory') { if (nivel < 2 && !/^(\.|node_modules|\$)/.test(nome)) await varre(item, nivel + 1); continue; }
+        if (++vistos > 30000) return;
+        // subpasta que não abre (sem permissão etc.) é pulada; só a pasta escolhida dá erro
+        if (item.kind === 'directory') { if (nivel < 3 && !/^(\.|node_modules|\$|backup_)/i.test(nome)) { try { await varre(item, nivel + 1); } catch {} } continue; }
         if (!/\.(srt|vtt|txt)$/i.test(nome)) continue;
         const semExt = nome.replace(/\.(transcricao\.|prompt_chatgpt\.)?(srt|vtt|txt)$/i, '').replace(/\.(transcricao|prompt_chatgpt)$/i, '');
         const n = norm(semExt);
         let nota = 0;
         if (alvoN && n === alvoN) nota = 100;
-        else if (alvoN && (n.startsWith(alvoN) || alvoN.startsWith(n)) && n.length > 5) nota = 85;
+        // começo igual vale ("… KOBORI" × "… KOBORI legendado"), mas cópia numerada não: "… KOBORI (2)" é OUTRO vídeo
+        else if (alvoN && (n.startsWith(alvoN) || alvoN.startsWith(n)) && n.length > 5 && !/^\d+$/.test((n.length > alvoN.length ? n.slice(alvoN.length) : alvoN.slice(n.length)).trim())) nota = 85;
         else if (tituloN && n === tituloN) nota = 80;
         else {
           const pb = palavras(semExt); let comum = 0; for (const w of pb) if (pa.has(w)) comum++;
           const frac = pa.size ? comum / Math.max(pa.size, pb.size) : 0;
           if (frac >= 0.6) nota = 50 + Math.round(frac * 20);
         }
-        if (nota) { if (/\.srt$/i.test(nome)) nota += 3; else if (/\.vtt$/i.test(nome)) nota += 2; if (/prompt|youtube\.txt|metadados|descri/i.test(nome)) nota -= 12; achados.push({ nome, item, nota }); }
+        // cópia numerada ("… (2)") só casa com a mesma cópia: "BRASIL… (2)" nunca pega a transcrição de "BRASIL…"
+        const copia = s => (/ (\d+)$/.exec(s) || [])[1] || '';
+        if (alvoN && nota && nota < 100 && copia(n) !== copia(alvoN)) nota = 0;
+        let comumTitulo = 0; for (const w of palavras(semExt)) if (pt.has(w)) comumTitulo++;
+        const extra = (/\.srt$/i.test(nome) ? 3 : /\.vtt$/i.test(nome) ? 2 : 0) - (/prompt|youtube\.txt|metadados|descri/i.test(nome) ? 12 : 0);
+        todosArq.push({ nome, item, nota, notaNome: nota, extra, comumTitulo, base: n });
       }
     };
     await varre(h, 0);
-    if (!achados.length) return null;
-    for (const a of achados) { try { a.data = (await a.item.getFile()).lastModified; } catch { a.data = 0; } }
-    achados.sort((x, y) => y.nota - x.nota || y.data - x.data);
-    const f = await achados[0].item.getFile();
-    return { nome: achados[0].nome, texto: await f.text() };
+    for (const a of todosArq) { try { a.arq = await a.item.getFile(); a.data = a.arq.lastModified; } catch { a.data = 0; } }
+    const agora = Date.now();
+    // 1) pelo NOME (do arquivo do vídeo ou do título). Sem duração do vídeo, fica só nisso.
+    let candidatos = todosArq.filter(a => a.nota > 0);
+    const conferir = async lista => {
+      for (const a of lista) {
+        try { a.texto = await (a.arq || await a.item.getFile()).text(); } catch { a.texto = ''; }
+        const dados = lerArquivoTranscricao(a.texto);
+        const conf = conferirDuracao(dados, durVideo);
+        a.dur = conf; a.fala = dados && dados.ultimaFala;
+        if (conf.ok === false) { a.nota = -1; continue; }
+        if (conf.ok === true && conf.exata) a.nota = Math.max(a.nota, 60) + 40 + Math.min(10, a.comumTitulo * 2);
+        else if (conf.ok === true) a.nota = Math.max(a.nota, 45) + 20 + Math.min(10, a.comumTitulo * 2);
+      }
+      // o .txt diz "Duração: 11:47" e o vídeo tem outra: o .srt e o pedido do mesmo nome também são do outro vídeo
+      const basesErradas = new Set(lista.filter(a => a.dur && a.dur.ok === false && a.dur.exata).map(a => a.base));
+      return lista.filter(a => a.nota > 0 && !basesErradas.has(a.base));
+    };
+    if (temDur) candidatos = await conferir(candidatos);
+    // 2) pela DURAÇÃO, só quando o Studio NÃO mostra o nome do arquivo (e só se bater certinho; empate = não chuta).
+    //    Com o nome em mãos, nunca: dois cortes de 8:41 (GALÍPOLO × BRASIL tem que ENFRENTAR) se confundiam.
+    if (!candidatos.length && temDur && !alvoN) {
+      const recentes = todosArq.filter(a => !a.notaNome && agora - a.data < 21 * 864e5 && !/prompt|youtube\.txt|metadados|descri/i.test(a.nome)).sort((x, y) => y.data - x.data).slice(0, 150);
+      let porTamanho = (await conferir(recentes)).filter(a => a.dur && a.dur.ok === true && (a.dur.exata || (Number.isFinite(a.fala) && Math.abs(durVideo - a.fala) <= 5)));
+      const bases = [...new Set(porTamanho.map(a => a.base))];
+      if (bases.length > 1) {
+        const notaBase = b => Math.max(...porTamanho.filter(a => a.base === b).map(a => a.comumTitulo));
+        bases.sort((x, y) => notaBase(y) - notaBase(x));
+        porTamanho = notaBase(bases[0]) > notaBase(bases[1]) ? porTamanho.filter(a => a.base === bases[0]) : [];
+      }
+      candidatos = porTamanho;
+    }
+    if (!candidatos.length) return null;
+    candidatos.forEach(a => { a.nota += a.extra; });
+    candidatos.sort((x, y) => y.nota - x.nota || y.data - x.data);
+    const melhor = candidatos[0];
+    const texto = melhor.texto != null ? melhor.texto : await (melhor.arq || await melhor.item.getFile()).text();
+    return { nome: melhor.nome, texto, peloTamanho: !melhor.notaNome };
   }
-  // usada no Começar e no botão "Procurar transcrição"
+  // usada no INICIAR e no botão "Procurar transcrição"
   async function carregarDaPasta(avisar) {
     const h = await lerPasta();
-    if (!h) { if (avisar) status('Escolha antes a pasta das transcrições (botão 📁).'); return false; }
-    if (!(await permissaoPasta(h))) { registrar('Sem permissão para ler a pasta "' + h.name + '".'); return false; }
+    if (!h) { registrar('Pasta: nenhuma escolhida ainda' + (erroPasta ? ' (erro ao ler a guardada: ' + erroPasta + ')' : '') + '.'); if (avisar) status('Escolha antes a pasta das transcrições (botão Pasta).'); return false; }
+    if (!(await permissaoPasta(h))) { registrar('Sem permissão para ler a pasta "' + h.name + '". Clique em Pasta e permita "Ver arquivos".'); if (avisar) status('O navegador não liberou a leitura da pasta "' + h.name + '". Clique em Pasta e, quando perguntar, clique em "Ver arquivos".'); return false; }
     const base = nomeArquivoDoVideo();
     const titulo = await lerTitulo().catch(() => '');
-    const r = await acharTranscricaoNaPasta(h, base, titulo);
-    if (!r) { registrar('Pasta "' + h.name + '": não achei transcrição com o nome do vídeo' + (base ? ' ("' + base + '")' : '') + '.'); if (avisar) status('Não achei na pasta "' + h.name + '" uma transcrição com o nome do vídeo' + (base ? ': ' + base : '') + '.'); return false; }
+    const durVideo = duracaoDoVideo();
+    const r = await acharTranscricaoNaPasta(h, base, titulo, durVideo);
+    const tam = Number.isFinite(durVideo) ? ' (' + mmss(durVideo) + ')' : '';
+    if (!r) { registrar('Pasta "' + h.name + '": não achei transcrição deste vídeo' + tam + (base ? ' — arquivo "' + base + '"' : '') + '.'); if (avisar) status('Não achei na pasta "' + h.name + '" a transcrição deste vídeo' + tam + '. Se ela ainda não ficou pronta, espere a fila de transcrição ou use Legenda YT.'); return false; }
     const dados = lerArquivoTranscricao(r.texto);
     if (!dados) { registrar('O arquivo "' + r.nome + '" não parece transcrição.'); return false; }
-    transcricaoArquivo = { id: idDoVideo() || location.pathname, nome: r.nome, dados, daPasta: true };
+    transcricaoArquivo = { id: idDoVideo() || location.pathname, nome: r.nome, dados, daPasta: true, durConferida: Number.isFinite(durVideo) };
     try { atualizarFonte(); } catch {}
-    registrar('Transcrição achada na pasta "' + h.name + '": ' + r.nome);
-    if (avisar) status('Achei: ' + r.nome + ' (' + dados.segs.length + ' trechos). Pode clicar em Começar.');
+    registrar('Transcrição achada na pasta "' + h.name + '": ' + r.nome + (r.peloTamanho ? ' (achada pela duração do vídeo' + tam + ')' : ''));
+    if (avisar) status('Achei: ' + r.nome + ' (' + dados.segs.length + ' trechos' + (r.peloTamanho ? ', mesma duração do vídeo' : '') + '). Pode clicar em INICIAR.');
     try { const rot = document.getElementById('pf-rot-arquivo'); if (rot) rot.textContent = '✔ ' + r.nome; } catch {}
     return true;
+  }
+  function duracaoDoVideo() {
+    const d = todos('video').map(v => v.duration).filter(n => Number.isFinite(n) && n > 0);
+    return d.length ? Math.max(...d) : NaN;
   }
   function idDoVideo() {
     const m = location.href.match(/\/video\/([A-Za-z0-9_-]{11})/) || location.href.match(/[?&]udvid=([A-Za-z0-9_-]{11})/);
@@ -1916,30 +2263,75 @@
   const CSS = `
   #pf-botao,#pf-painel{--vid:linear-gradient(145deg,rgba(255,255,255,.16),rgba(255,255,255,.05) 45%,rgba(255,255,255,.09));font-family:-apple-system,"SF Pro Text","SF Pro Display",system-ui,"Segoe UI",Roboto,sans-serif}
   #pf-botao{position:fixed;right:18px;bottom:18px;z-index:2147483646;width:72px;height:72px;border-radius:50%;display:grid;place-items:center;cursor:pointer;padding:0;
-    background:linear-gradient(160deg,rgba(255,106,95,.9),rgba(229,51,42,.84));-webkit-backdrop-filter:blur(16px) saturate(180%);backdrop-filter:blur(16px) saturate(180%);
-    border:1px solid rgba(255,255,255,.45);box-shadow:inset 0 1px 0 rgba(255,255,255,.7),inset 0 -3px 8px rgba(0,0,0,.18),0 10px 26px rgba(229,51,42,.45)}
-  #pf-botao:hover{filter:brightness(1.07)}
+    background:var(--vid),rgba(28,30,36,.62);-webkit-backdrop-filter:blur(16px) saturate(180%);backdrop-filter:blur(16px) saturate(180%);
+    border:1px solid rgba(255,255,255,.35);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 10px 26px rgba(0,0,0,.45)}
+  #pf-botao:hover{filter:brightness(1.12)}
   #pf-botao:active{transform:scale(.96)}
-  .pf-carro{width:86%;height:86%;display:block;color:#fff;overflow:visible}
-  .pf-carro .pf-cai{transform-box:view-box;transform-origin:36px 28px}
-  .pensando .pf-carro .pf-cai{animation:pf-cair 1.5s cubic-bezier(.35,.1,.45,1) infinite}
-  .pensando .pf-carro{animation:pf-balanca 1.5s ease-in-out infinite;transform-origin:50% 90%}
-  @keyframes pf-cair{0%{transform:translate(6px,-40px) rotate(-55deg);opacity:0}12%{opacity:1}50%{transform:translate(0,3px) rotate(4deg)}60%{transform:translate(0,-4px) rotate(-2deg)}70%,100%{transform:translate(0,0) rotate(0);opacity:1}}
-  @keyframes pf-balanca{0%,48%,100%{transform:rotate(0)}54%{transform:rotate(-5deg) scale(.97,1.03)}62%{transform:rotate(3deg)}70%{transform:rotate(0)}}
-  @media (prefers-reduced-motion:reduce){.pensando .pf-carro,.pensando .pf-carro .pf-cai{animation:none}}
+  /* ÍCONE: sacola vermelha. Ela pula e o logo Flow (o "produto") pula atrasado, sobe mais e cai depois.
+     Parado: um pulinho a cada 5 s. Trabalhando (.pensando): pula sem parar. */
+  .pf-carro{width:84%;height:84%;display:block;overflow:visible}
+  .pf-carro .pf-corpo{transform-box:view-box;transform-origin:32px 62px;animation:pf-pula 5s cubic-bezier(.3,.7,.4,1) infinite}
+  .pf-carro .pf-cai{transform-box:view-box;transform-origin:32px 44px;animation:pf-pula-logo 5s cubic-bezier(.3,.7,.4,1) infinite}
+  .pf-carro .pf-sombra{transform-box:fill-box;transform-origin:center;animation:pf-sombra 5s ease-in-out infinite}
+  .pensando .pf-carro .pf-corpo{animation:pf-pula2 2.6s cubic-bezier(.3,.7,.4,1) infinite}
+  .pensando .pf-carro .pf-cai{animation:pf-pula-logo2 2.6s cubic-bezier(.3,.7,.4,1) infinite}
+  .pensando .pf-carro .pf-sombra{animation:pf-sombra2 2.6s ease-in-out infinite}
+  @keyframes pf-pula{0%,79%,100%{transform:translateY(0) scale(1)}82%{transform:translateY(0) scale(1.07,.9)}86.5%{transform:translateY(-8px) scale(.96,1.05)}91%{transform:translateY(0) scale(1.05,.94)}94%{transform:translateY(0) scale(1)}}
+  @keyframes pf-pula-logo{0%,81%,100%{transform:translateY(0) rotate(0)}83.5%{transform:translateY(1px)}88.5%{transform:translateY(-15px) rotate(-9deg)}93%{transform:translateY(2px) rotate(3deg)}96%{transform:translateY(-3px) rotate(-1deg)}98.5%{transform:translateY(0) rotate(0)}}
+  @keyframes pf-sombra{0%,79%,100%{transform:scaleX(1);opacity:.4}86.5%{transform:scaleX(.6);opacity:.18}91%{transform:scaleX(1.1);opacity:.45}}
+  @keyframes pf-pula2{0%,58%,100%{transform:translateY(0) scale(1)}63%{transform:translateY(0) scale(1.07,.9)}71%{transform:translateY(-8px) scale(.96,1.05)}79%{transform:translateY(0) scale(1.05,.94)}85%{transform:translateY(0) scale(1)}}
+  @keyframes pf-pula-logo2{0%,62%,100%{transform:translateY(0) rotate(0)}67%{transform:translateY(1px)}76%{transform:translateY(-15px) rotate(-9deg)}84%{transform:translateY(2px) rotate(3deg)}89%{transform:translateY(-3px) rotate(-1deg)}94%{transform:translateY(0) rotate(0)}}
+  @keyframes pf-sombra2{0%,58%,100%{transform:scaleX(1);opacity:.4}71%{transform:scaleX(.6);opacity:.18}79%{transform:scaleX(1.1);opacity:.45}}
+  /* A: o painel abre saindo do botão redondo */
+  @keyframes pf-abre{from{opacity:0;transform:scale(.3)}}
+  /* B: cartões de produto entram um por um */
+  .pf-entra{animation:pf-entra .36s cubic-bezier(.2,.8,.3,1) both}
+  @keyframes pf-entra{from{opacity:0;transform:translateY(10px)}}
+  /* C: brilho passando no INICIAR */
+  #pf-painel button.pf.pf-brilho{position:relative;overflow:hidden}
+  #pf-painel button.pf.pf-brilho::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(110deg,transparent 35%,rgba(255,255,255,.45) 50%,transparent 65%);transform:translateX(-130%);animation:pf-brilho 4.5s ease-in-out infinite}
+  @keyframes pf-brilho{0%,60%{transform:translateX(-130%)}90%,100%{transform:translateX(130%)}}
+  /* D: ✓ se desenha quando acha a transcrição */
+  .pf-check{width:13px;height:13px;vertical-align:-2px;margin-right:4px;overflow:visible}
+  .pf-check path{stroke-dasharray:30;animation:pf-check .55s .1s ease-out both}
+  @keyframes pf-check{from{stroke-dashoffset:30}to{stroke-dashoffset:0}}
+  /* E: barrinha correndo no alto do painel enquanto procura */
+  #pf-painel.pensando::before{content:"";position:absolute;top:0;left:26px;right:26px;height:3px;border-radius:2px;
+    background:linear-gradient(90deg,transparent,#64b5ff,transparent) no-repeat,rgba(255,255,255,.08);background-size:40% 100%,100% 100%;animation:pf-busca 1.3s linear infinite}
+  @keyframes pf-busca{from{background-position:-60% 0,0 0}to{background-position:160% 0,0 0}}
+  /* G: linha do tempo da prévia enchendo, pedaço por pedaço */
+  .pf-tl-seg.pf-enche{transform-origin:left;animation:pf-enche .45s cubic-bezier(.2,.8,.3,1) both}
+  @keyframes pf-enche{from{transform:scaleX(0)}}
+  /* H: botões sobem um pouco com o mouse */
+  #pf-painel button.pf,.pf-bolinha{transition:transform .18s ease,filter .18s ease,box-shadow .18s ease}
+  #pf-painel button.pf:hover:not(:disabled){transform:translateY(-2px);filter:brightness(1.06)}
+  .pf-bolinha:hover{transform:translateY(-1px)}
+  /* NOTINHAS verdes (Erik escolheu a 8): sobem devagar no fundo do vidro, atrás do conteúdo; o mouse espanta */
+  .pf-notas{position:absolute;left:0;right:0;top:0;height:100%;overflow:hidden;border-radius:30px;pointer-events:none;z-index:0}
+  #pf-painel > :not(.pf-notas){position:relative;z-index:1}
+  #pf-painel.pensando::before{z-index:2}
+  .pf-nota-voo{position:absolute;top:0;animation:pf-nota-sobe 13s linear infinite;will-change:transform}
+  @keyframes pf-nota-sobe{from{transform:translateY(var(--alt,640px)) rotate(var(--r,0deg)) scale(var(--esc,1))}to{transform:translateY(-60px) rotate(calc(var(--r,0deg) + 25deg)) scale(var(--esc,1))}}
+  .pf-nota{position:relative;width:46px;height:22px;border-radius:4px;display:grid;place-items:center;font:700 9px -apple-system,system-ui,"Segoe UI",sans-serif;color:rgba(255,255,255,.95);
+    background:#3aa864;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.35);opacity:.4;filter:blur(.5px);transform:translate(var(--dx,0px),var(--dy,0px));transition:transform .6s cubic-bezier(.2,.8,.3,1)}
+  .pf-nota::before{content:"";position:absolute;width:12px;height:12px;border-radius:50%;left:5px;top:5px;background:rgba(255,255,255,.28)}
+  @media (prefers-reduced-motion:reduce){#pf-botao *,#pf-painel,#pf-painel *,#pf-painel::before,#pf-painel *::after{animation:none!important;transition:none!important}.pf-notas{display:none}}
   #pf-painel{position:fixed;right:18px;bottom:102px;z-index:2147483647;width:384px;max-height:calc(100vh - 130px);overflow:auto;border-radius:30px;padding:16px;display:none;color:#f2f2f7;font-size:13px;line-height:1.45;
     background:var(--vid),rgba(28,30,36,.62);-webkit-backdrop-filter:blur(28px) saturate(185%) brightness(1.05);backdrop-filter:blur(28px) saturate(185%) brightness(1.05);
     border:1px solid rgba(255,255,255,.28);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(255,255,255,.12),inset 0 0 22px rgba(255,255,255,.06),0 24px 60px rgba(0,0,0,.45),0 4px 14px rgba(0,0,0,.25);scrollbar-width:thin}
-  #pf-painel.aberto{display:block}
+  #pf-painel.aberto{display:block;transform-origin:calc(100% - 36px) calc(100% + 48px);animation:pf-abre .38s cubic-bezier(.2,.9,.3,1.15) both}
   #pf-painel *{box-sizing:border-box}
   #pf-painel header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
   .pf-marca{display:flex;align-items:center;gap:10px;font-weight:600;font-size:16px;letter-spacing:-.01em}
   .pf-marca small{font-weight:400;font-size:11px;color:rgba(235,235,245,.55)}
-  .pf-icone{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;flex:none;background:linear-gradient(160deg,#ff6a5f,#e5332a);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 4px 10px rgba(255,59,48,.35)}
+  .pf-icone{width:52px;height:52px;display:grid;place-items:center;flex:none}
   .pf-pensa{display:none;font-size:12px;font-weight:400;color:rgba(235,235,245,.75)}
   #pf-painel.pensando .pf-pensa{display:block}
   .pf-bolinhas{display:flex;gap:6px}
   .pf-bolinha{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:#eee;font-size:14px;cursor:pointer;padding:0;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+  .pf-bolinha.nova{background:linear-gradient(180deg,#3d9bff,#0a6cff);border-color:rgba(255,255,255,.45);color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 4px 12px rgba(10,132,255,.45)}
+  .pf-faixa{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-2px 0 12px;padding:7px 7px 7px 13px;border-radius:18px;background:rgba(10,132,255,.18);border:1px solid rgba(100,181,255,.45);box-shadow:inset 0 1px 0 rgba(255,255,255,.2);font-size:12.5px}
+  #pf-painel .pf-faixa button.pf{margin:0;padding:6px 14px;font-size:12.5px}
   #pf-painel section{padding:0;margin:0 0 12px;border:0}
   #pf-painel h4{margin:0 0 8px;font-size:12px;font-weight:500;color:rgba(235,235,245,.6)}
   .pf-rotulo{font-size:12px;color:rgba(235,235,245,.6);margin:10px 2px 7px}
@@ -1949,17 +2341,22 @@
   .pf-fonte small{display:block;font-size:10px;color:rgba(235,235,245,.5)}
   .pf-fonte.ativa{color:#fff;background:linear-gradient(160deg,rgba(255,255,255,.30),rgba(255,255,255,.12));box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 2px 8px rgba(0,0,0,.25)}
   .pf-fonte.ativa small{color:rgba(255,255,255,.75)}
-  #pf-usando{font-size:11.5px;margin:7px 2px 0;color:rgba(235,235,245,.65)}
+  .pf-usando-linha{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:7px 2px 0}
+  #pf-usando{flex:1;min-width:0;font-size:11.5px;color:rgba(235,235,245,.65);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #pf-usando.ok{color:#32d74b}
+  #pf-usando.msg{white-space:normal;flex-basis:100%}
+  .pf-usando-linha .pf-links{margin:0;flex:none;white-space:nowrap}
   .pf-links{font-size:11.5px;margin:4px 2px 0;color:rgba(235,235,245,.55)}
   .pf-links a{color:#64b5ff;cursor:pointer;text-decoration:none}
-  #pf-status{min-height:18px;margin:2px 2px 0;color:#ffd60a}
+  #pf-status{min-height:18px;margin:8px 2px 0;color:#ffd60a}
+  #pf-status:empty{display:none}
   #pf-painel button.pf{border:0;border-radius:99px;padding:9px 16px;font:600 13px -apple-system,system-ui,"Segoe UI",sans-serif;cursor:pointer;margin:6px 6px 0 0;color:#fff;
     background:linear-gradient(180deg,#3d9bff,#0a6cff);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -2px 6px rgba(0,0,0,.18),0 6px 16px rgba(10,132,255,.3)}
   #pf-acoes button.pf:first-child{display:block;width:100%;margin-right:0;padding:11px 0;font-size:14px}
   #pf-painel button.pf.sec{background:rgba(255,255,255,.10);color:#f2f2f7;border:1px solid rgba(255,255,255,.18);box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
   #pf-acoes button.pf.sec:first-child{display:inline-block;width:auto;padding:9px 16px;font-size:13px}
   #pf-painel button.pf.perigo{background:linear-gradient(180deg,#ff6961,#e5332a);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 6px 16px rgba(229,51,42,.3)}
+  #pf-painel button.pf.sec.pf-destaque{background:#3ea6ff;color:#0f0f0f;border-color:#3ea6ff}
   #pf-painel button.pf:disabled{opacity:.5;cursor:default}
   #pf-painel button.pf:active{transform:scale(.985)}
   #pf-lista{margin:6px 0 0;padding-left:18px}
@@ -2003,7 +2400,12 @@
   .pf-tl-aviso{font-size:11.5px;color:#ffd60a;margin:5px 2px 0}
   .pf-tl-aviso.ok{color:#32d74b}
   #pf-acoes button.pf:nth-child(2){margin-right:6px}
-  .pf-gpt{display:flex;gap:6px;margin-top:10px}
+  .pf-gpt{display:flex;gap:6px;margin-top:8px}
+  #pf-det summary{list-style:none;display:flex;justify-content:space-between;font-size:12px;color:rgba(235,235,245,.7)}
+  #pf-det summary::-webkit-details-marker{display:none}
+  #pf-det summary::after{content:'▾';opacity:.7}
+  #pf-det details[open] summary{margin-bottom:6px}
+  #pf-det details[open] summary::after{content:'▴'}
   #pf-painel .pf-gpt button.pf{flex:1;margin:0;padding:9px 6px;font-size:12px}
   #pf-log{max-height:160px;overflow:auto;font:11px ui-monospace,monospace;color:rgba(235,235,245,.7);white-space:pre-wrap}
   #pf-painel details summary{cursor:pointer;color:rgba(235,235,245,.8)}
@@ -2050,38 +2452,162 @@
   function iconeCarrinho() {
     const NS = 'http://www.w3.org/2000/svg';
     const n = (tag, at) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); return e; };
-    const svg = n('svg', { viewBox: '0 0 64 64', class: 'pf-carro', 'aria-hidden': 'true' });
-    const traco = { fill: 'none', stroke: 'currentColor', 'stroke-width': '3.6', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' };
-    svg.append(
-      n('path', { d: 'M2 7h8l2.5 5', ...traco }),
-      n('path', { d: 'M11 12h51l-6.5 32H18z', ...traco, fill: 'rgba(255,255,255,.10)' }),
-      n('path', { d: 'M18 44l-2 5h40', ...traco }),
-      n('circle', { cx: '22', cy: '56', r: '4.2', fill: 'currentColor' }),
-      n('circle', { cx: '50', cy: '56', r: '4.2', fill: 'currentColor' }));
-    const cai = n('g', { class: 'pf-cai' }), giro = n('g', { transform: 'rotate(-14 36 28)' });
-    giro.append(n('image', { href: LOGO_FLOW, x: '20', y: '18', width: '32', height: '20', preserveAspectRatio: 'xMidYMid meet' }));
+    // Ícone escolhido pelo Erik (01/12): SACOLA vermelha com alça; o logo Flow é o "produto" dentro dela.
+    // Grupos separados para animar: sombra (no chão), corpo (a sacola pula) e pf-cai (o logo pula atrasado).
+    const svg = n('svg', { viewBox: '0 0 64 70', class: 'pf-carro', 'aria-hidden': 'true' });
+    svg.append(n('ellipse', { class: 'pf-sombra', cx: '32', cy: '65', rx: '18', ry: '2.6', fill: '#000', opacity: '.4' }));
+    const corpo = n('g', { class: 'pf-corpo' });
+    corpo.append(
+      n('path', { d: 'M12 24h40l-3 36H15z', fill: '#ff453a', stroke: '#fff', 'stroke-width': '2.5', 'stroke-linejoin': 'round' }),
+      n('path', { d: 'M15.5 27.5h33', stroke: 'rgba(255,255,255,.35)', 'stroke-width': '1.4', 'stroke-linecap': 'round' }),
+      n('path', { d: 'M23 24v-5a9 9 0 0 1 18 0v5', fill: 'none', stroke: '#fff', 'stroke-width': '3', 'stroke-linecap': 'round' }));
+    svg.append(corpo);
+    const cai = n('g', { class: 'pf-cai' }), giro = n('g', { transform: 'rotate(-10 32 43)' });
+    giro.append(n('image', { href: LOGO_FLOW, x: '13', y: '32', width: '38', height: '22', preserveAspectRatio: 'xMidYMid meet' }));
     cai.append(giro); svg.append(cai);
     return svg;
   }
   // mostra de onde vem a transcrição (Pasta / Arquivo / Legenda do YouTube)
+  // ===== Atualizar (botão ↻ e faixa azul) =====
+  // Confere a versão publicada no GitHub. Para instalar, abre o link do script: o Tampermonkey mostra
+  // a tela dele com o botão "Atualizar" (é só clicar lá e dar F5 no Studio).
+  const URL_SCRIPT = 'https://raw.githubusercontent.com/erikbrasil/produtos-flow/main/produtos-flow.user.js';
+  function versaoMaior(a, b) {
+    const pa = String(a || '').split('.').map(Number), pb = String(b || '').split('.').map(Number);
+    for (let i = 0; i < 3; i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0);
+    return false;
+  }
+  function versaoNoGitHub() {
+    return new Promise((ok, erro) => GM_xmlhttpRequest({
+      method: 'GET', url: URL_SCRIPT + '?t=' + Date.now(), timeout: 10000,
+      onload: r => { const m = /@version\s+([\d.]+)/.exec(r.responseText || ''); if (m) ok(m[1]); else erro(Error('não achei a versão (código ' + r.status + ')')); },
+      onerror: () => erro(Error('sem conexão')), ontimeout: () => erro(Error('demorou demais')),
+    }));
+  }
+  function mostrarAtualizacao(v) {
+    const nova = !!v && versaoMaior(v, VERSAO);
+    const b = document.getElementById('pf-atualizar');
+    if (b) { b.classList.toggle('nova', nova); b.title = nova ? 'Versão nova ' + v + ': clique para atualizar' : 'Procurar versão nova (você está na ' + VERSAO + ')'; }
+    const f = document.getElementById('pf-faixa-nova');
+    if (f) { f.style.display = nova ? '' : 'none'; f.firstChild.textContent = 'Versão nova: ' + v; }
+  }
+  async function procurarAtualizacao(manual) {
+    try {
+      if (manual) status('Procurando versão nova…');
+      const v = await versaoNoGitHub();
+      GM_setValue('pf-versao-gh', JSON.stringify({ v, t: Date.now() }));
+      mostrarAtualizacao(v);
+      if (manual) status(versaoMaior(v, VERSAO) ? 'Tem versão nova (' + v + '). Clique em "Atualizar".' : 'Você já está na versão mais nova (' + VERSAO + ').');
+    } catch (e) { if (manual) status('Não consegui ver se tem versão nova: ' + e.message); }
+  }
+  function verificarAtualizacaoAoAbrir() {
+    let g = null; try { g = JSON.parse(GM_getValue('pf-versao-gh', '') || 'null'); } catch {}
+    if (g && g.v) mostrarAtualizacao(g.v);
+    if (!g || Date.now() - g.t > 30 * 60 * 1000) procurarAtualizacao(false); // no máximo 1 vez a cada 30 min
+  }
+  function abrirAtualizacao() {
+    try { GM_openInTab(URL_SCRIPT, { active: true }); } catch { window.open(URL_SCRIPT, '_blank'); }
+    status('Abri a tela do Tampermonkey: clique em "Atualizar" lá e depois aperte F5 aqui no Studio.');
+  }
+  // Ao abrir o painel: acha sozinho a transcrição deste vídeo na pasta guardada (o clique no botão
+  // vermelho já serve para o navegador liberar a leitura da pasta).
+  function procurarNaPastaAoAbrir() {
+    const id = idDoVideo() || location.pathname;
+    if (transcricaoArquivo && transcricaoArquivo.id !== id) { transcricaoArquivo = null; atualizarFonte(); }
+    if (transcricaoArquivo) return;
+    lerPasta().then(async h => {
+      if (!h) {
+        atualizarFonte('Escolha uma vez a pasta das transcrições (botão Pasta). Depois eu acho sozinho a de cada vídeo.');
+        const lp = document.getElementById('pf-links-pasta'); if (lp) lp.style.display = 'none'; // sem pasta, "trocar pasta" não faz sentido
+        return;
+      }
+      if (!(await permissaoPasta(h))) { atualizarFonte('Clique em Pasta para liberar a leitura da pasta "' + h.name + '".'); return; }
+      // endereço colado: confere se o Tampermonkey consegue ler o disco
+      if (h.endereco) {
+        const t = await lerArquivoLocal(h.endereco, true);
+        if (!t.ok) {
+          registrar('Endereço "' + h.endereco + '": não consegui ler (' + (t.erro || 'código ' + t.status) + ').');
+          atualizarFonte(/forbidden|proibid|refused/i.test(t.erro || '')
+            ? 'O Tampermonkey não deixou ler a pasta. Na página de extensões do navegador, Tampermonkey → Detalhes: ligue "Permitir acesso aos URLs de arquivo" e ponha "Acesso ao site" em "Em todos os sites". Depois aperte F5.'
+            : 'Não consegui abrir a pasta "' + h.endereco + '". Confira o endereço (botão Pasta).');
+          const oj = document.getElementById('pf-outro-jeito'); if (oj) oj.style.display = '';
+          return;
+        }
+      }
+      const base = nomeArquivoDoVideo();
+      const curto = base.length > 42 ? base.slice(0, 40) + '…' : base;
+      atualizarFonte('Procurando ' + (base ? '“' + curto + '”' : 'a transcrição deste vídeo') + ' na pasta "' + h.name + '"…');
+      const achou = await carregarDaPasta(false).catch(e => { registrar('Pasta: ' + textoErro(e)); return false; });
+      if (achou) { atualizarFonte(); return; }
+      // vale para a pasta de qualquer colega: se a transcrição foi para outra pasta (ex.: a dos vídeos já postados),
+      // o certo é escolher a pasta de cima, que tem todas
+      atualizarFonte((base ? 'A transcrição de “' + curto + '”' : 'A transcrição deste vídeo') + ' não está na pasta "' + h.name + '" (nem nas subpastas). ' +
+        (h.deOutroJeito ? 'Se ela ficou pronta agora, escolha a pasta de novo.' : 'Confiro de novo a cada minuto.') + ' Se ela fica em outra pasta, clique em "trocar pasta" e escolha a pasta de cima, que tem todas.');
+      if (!h.deOutroJeito) agendarNovaProcura(id); // a pasta "de outro jeito" é uma foto: não vê arquivo novo
+    }).catch(() => {});
+  }
+  // transcrição ainda não pronta (fila de transcrição trabalhando): procura de novo a cada minuto
+  // enquanto o painel estiver aberto no MESMO vídeo; para quando achar.
+  let timerPasta = null;
+  function agendarNovaProcura(id) {
+    clearTimeout(timerPasta);
+    timerPasta = setTimeout(() => {
+      const painel = document.getElementById('pf-painel');
+      if (!painel || !painel.classList.contains('aberto') || transcricaoArquivo || (idDoVideo() || location.pathname) !== id) return;
+      if (ocupado) { agendarNovaProcura(id); return; }
+      lerPasta().then(async h => {
+        if (!h || (await h.queryPermission({ mode: 'read' }).catch(() => '')) !== 'granted') return;
+        const achou = await carregarDaPasta(false).catch(() => false);
+        if (achou) { atualizarFonte(); status('Achei a transcrição na pasta: ' + transcricaoArquivo.nome + '. Pode clicar em INICIAR.'); }
+        else agendarNovaProcura(id);
+      }).catch(() => {});
+    }, 60 * 1000);
+  }
   function atualizarFonte(msg) {
     const tipo = transcricaoArquivo ? (transcricaoArquivo.daPasta ? 'pasta' : 'arquivo') : 'yt';
     for (const t of ['pasta', 'arquivo', 'yt']) { const e = document.getElementById('pf-fonte-' + t); if (e) e.classList.toggle('ativa', t === tipo); }
+    const lp = document.getElementById('pf-links-pasta'); if (lp) lp.style.display = tipo === 'arquivo' ? 'none' : '';
     const u = document.getElementById('pf-usando'); if (!u) return;
-    u.classList.toggle('ok', !!transcricaoArquivo);
-    u.textContent = msg || (transcricaoArquivo ? '✓ Usando: ' + transcricaoArquivo.nome + ' · ' + transcricaoArquivo.dados.segs.length + ' trechos' : 'Sem arquivo: vou ler a legenda automática do YouTube (página de Idiomas).');
+    u.classList.toggle('ok', !!transcricaoArquivo && !msg);
+    u.classList.toggle('msg', !!msg); // recado (não nome de arquivo): quebra a linha em vez de cortar
+    const achou = !msg && !!transcricaoArquivo;
+    const texto = msg || (transcricaoArquivo ? transcricaoArquivo.nome.replace(/\.(transcricao\.)?(srt|vtt|txt)$/i, '') + ' · ' + transcricaoArquivo.dados.segs.length + ' trechos' : 'Sem transcrição: uso a legenda do YouTube.');
+    // D: achou a transcrição → o ✓ se desenha (só quando muda, para não ficar repetindo)
+    const chave = (achou ? 'ok:' : 'tx:') + texto;
+    if (u.dataset.chave !== chave) {
+      u.dataset.chave = chave; u.textContent = '';
+      if (achou) {
+        const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
+        s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'pf-check'); s.setAttribute('aria-hidden', 'true');
+        for (const [k, v] of Object.entries({ d: 'M4 12.5l5 5L20 6.5', fill: 'none', stroke: '#32d74b', 'stroke-width': '3', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) p.setAttribute(k, v);
+        s.append(p); u.append(s);
+      }
+      u.append(texto);
+    }
+    u.title = texto;
   }
   function montar() {
     if (document.getElementById('pf-botao')) return;
     const estilo = document.createElement('style'); estilo.textContent = CSS;
     (document.head || document.documentElement).append(estilo);
     const botao = el('button', { id: 'pf-botao', title: 'Produtos Flow', 'aria-label': 'Produtos Flow' }); botao.append(iconeCarrinho());
-    botao.onclick = () => document.getElementById('pf-painel').classList.toggle('aberto');
+    botao.onclick = () => {
+      const aberto = document.getElementById('pf-painel').classList.toggle('aberto');
+      // sinal para os outros scripts da página (ex.: o Envio pode se esconder enquanto este painel está aberto)
+      document.documentElement.toggleAttribute('data-produtos-flow-aberto', aberto);
+      if (aberto && !ocupado) procurarNaPastaAoAbrir();
+      if (aberto) verificarAtualizacaoAoAbrir();
+    };
     const fechar = el('button', { class: 'pf-bolinha', id: 'pf-fechar', title: 'Fechar' }, '✕');
+    // ↻ Atualizar: confere a versão no GitHub; se tiver nova, abre a tela do Tampermonkey para atualizar
+    const atualizarB = el('button', { class: 'pf-bolinha', id: 'pf-atualizar', title: 'Procurar versão nova' }, '↻');
+    atualizarB.onclick = () => { if (atualizarB.classList.contains('nova')) abrirAtualizacao(); else procurarAtualizacao(true); };
+    const faixaNova = el('div', { id: 'pf-faixa-nova', class: 'pf-faixa', style: 'display:none' }, el('span', {}, ''), el('button', { class: 'pf', onclick: () => abrirAtualizacao() }, '↻ Atualizar'));
     const engrenagem = el('button', { class: 'pf-bolinha', id: 'pf-engrenagem', title: 'Ajustes' }, '⚙');
     const alvo = el('input', { type: 'number', id: 'pf-alvo', min: '1', max: '30' }); alvo.value = cfg.alvo;
     const autoCx = el('input', { type: 'checkbox', id: 'pf-auto' }); autoCx.checked = cfg.auto;
-    const dica = el('input', { type: 'text', id: 'pf-dica', placeholder: 'opcional: palavras do assunto, separadas por vírgula', style: 'width:100%;margin-top:4px' });
+    const notasCx = el('input', { type: 'checkbox', id: 'pf-notas-cx' }); notasCx.checked = GM_getValue('notas', true) !== false;
+    const dica = el('input', { type: 'text', id: 'pf-dica', placeholder: 'Assunto do corte (opcional): economia, juros', title: 'Palavras do assunto, separadas por vírgula. Vêm antes de tudo na busca.', style: 'width:100%;margin-top:10px' });
     campoDigitavel(dica, 'Assunto do corte (palavras separadas por vírgula):', v => { cfg.dica = v; });
     const numero = (input, nome, chave, padrao) => campoDigitavel(input, nome + ' (número):', v => { const n = Math.max(1, Math.min(30, Number(v) || padrao)); input.value = n; cfg[chave] = n; GM_setValue(chave, n); });
     const maximo = el('input', { type: 'number', id: 'pf-max', min: '1', max: '30' }); maximo.value = cfg.maximo;
@@ -2102,12 +2628,52 @@
     const rotuloArquivo = el('span', { id: 'pf-rot-arquivo', style: 'display:none' }, '');
     const trocarPasta = el('a', {}, 'trocar pasta');
     const procurarDeNovo = el('a', {}, 'procurar de novo');
+    // "escolher de outro jeito": a janela comum de enviar pasta do navegador. Serve quando o navegador recusa a
+    // permissão "Ver arquivos" (no Opera aconteceu: "The user aborted a request"). Vale até recarregar a aba.
+    const entradaPasta = el('input', { type: 'file', style: 'display:none' }); entradaPasta.setAttribute('webkitdirectory', ''); entradaPasta.multiple = true;
+    const outroJeito = el('a', {}, 'escolher de outro jeito');
+    const outroJeitoCaixa = el('span', { id: 'pf-outro-jeito', style: 'display:none' }, ' · ', outroJeito, entradaPasta);
+    outroJeito.onclick = () => { entradaPasta.value = ''; entradaPasta.click(); };
+    entradaPasta.onchange = () => {
+      const files = [...(entradaPasta.files || [])];
+      if (!files.length) return;
+      const h = pastaDeArquivos(files);
+      pastaMemoria = h; erroPasta = 'escolhida de outro jeito: vale até recarregar a aba';
+      registrar('Pasta "' + h.name + '" escolhida de outro jeito (' + files.length + ' arquivos).');
+      usarPasta(h);
+    };
     lerPasta().then(h => { if (h) document.getElementById('pf-sub-pasta').textContent = h.name; }).catch(() => {});
-    const usarPasta = h => { document.getElementById('pf-sub-pasta').textContent = h.name; status('Pasta guardada: ' + h.name + '. Procurando a transcrição do vídeo…'); carregarDaPasta(true).then(() => atualizarFonte()).catch(e => status('Erro ao procurar: ' + e.message)); };
-    const escolherEUsar = () => escolherPasta().then(usarPasta).catch(e => { if (e && e.name !== 'AbortError') status('Não consegui usar a pasta: ' + e.message); });
-    botaoPasta.onclick = () => { lerPasta().then(h => { if (!h) return escolherEUsar(); return permissaoPasta(h).finally(() => carregarDaPasta(true).then(() => atualizarFonte()).catch(e => status('Erro ao procurar: ' + e.message))); }); };
-    trocarPasta.onclick = escolherEUsar;
+    // escolheu/clicou em Pasta: procura pelo NOME DO ARQUIVO do vídeo; se ainda não tiver, tenta de novo a cada minuto
+    const usarPasta = h => {
+      document.getElementById('pf-sub-pasta').textContent = h.name;
+      status('Pasta "' + h.name + '" escolhida' + (erroPasta ? ' (o navegador não guardou: vale até recarregar a aba)' : '') + '. Eu procuro nela e nas subpastas a transcrição de cada vídeo pelo nome do arquivo.');
+      transcricaoArquivo = null; procurarNaPastaAoAbrir();
+    };
+    const escolherEUsar = () => escolherPasta().then(usarPasta).catch(e => {
+      registrar('Pasta não escolhida: ' + textoErro(e));
+      const msg = e && e.name === 'AbortError'
+        ? 'O navegador não liberou a pasta (a pergunta "Ver arquivos" foi fechada ou não apareceu). Tente de novo e clique em "Ver arquivos", ou use "escolher de outro jeito".'
+        : 'Não consegui usar a pasta: ' + textoErro(e) + '. Use "escolher de outro jeito".';
+      limparStatus(); atualizarFonte(msg); // o recado fica num lugar só (embaixo da Transcrição)
+      const oj = document.getElementById('pf-outro-jeito'); if (oj) oj.style.display = '';
+      const lp = document.getElementById('pf-links-pasta'); if (lp) lp.style.display = '';
+    });
+    // Pasta = colar o ENDEREÇO da pasta uma vez (no Explorer: clique na barra de endereço, Ctrl+C). Guardado para sempre.
+    const pedirEndereco = () => {
+      const atual = String(GM_getValue('pf-endereco', '') || '');
+      const r = window.prompt('Cole o endereço da pasta das transcrições.\n(No Explorer: abra a pasta, clique na barra de endereço lá em cima e aperte Ctrl+C.)\nEu procuro nela e nas subpastas o arquivo com o nome do vídeo.', atual);
+      if (r === null) return;
+      const end = limparEndereco(r);
+      if (!end) { GM_setValue('pf-endereco', ''); pastaMemoria = null; document.getElementById('pf-sub-pasta').textContent = 'escolher'; atualizarFonte(); return; }
+      GM_setValue('pf-endereco', end);
+      registrar('Endereço da pasta guardado: ' + end);
+      pastaMemoria = pastaDoEndereco(end); erroPasta = '';
+      usarPasta(pastaMemoria);
+    };
+    botaoPasta.onclick = () => { lerPasta().then(h => { if (!h) return pedirEndereco(); transcricaoArquivo = null; procurarNaPastaAoAbrir(); }); };
+    trocarPasta.onclick = pedirEndereco;
     procurarDeNovo.onclick = () => botaoPasta.onclick();
+    void escolherEUsar; // (janela de pasta do navegador: guardada como reserva; no Opera ela recusava a pasta)
     botaoYt.onclick = () => { transcricaoArquivo = null; atualizarFonte(); status('Vou usar a legenda automática do YouTube.'); };
     const mostrarArquivo = () => atualizarFonte();
     botaoArquivo.onclick = () => { entradaArquivo.value = ''; entradaArquivo.click(); };
@@ -2118,14 +2684,17 @@
       leitor.onload = () => {
         const dados = lerArquivoTranscricao(String(leitor.result || ''));
         if (!dados) { status('Esse arquivo não parece uma transcrição (.srt ou .txt com o texto do corte).'); return; }
+        const conf = conferirDuracao(dados, duracaoDoVideo());
+        if (conf.ok === false) { status('Esse arquivo não é deste vídeo: ' + conf.motivo + '. Escolha a transcrição certa.'); return; }
         transcricaoArquivo = { id: idDoVideo() || location.pathname, nome: f.name, dados };
         mostrarArquivo();
-        status('Transcrição carregada: ' + f.name + ' (' + dados.segs.length + ' trechos' + (dados.comTempo ? ', com horários' : '') + '). Agora clique em Começar.');
+        status('Transcrição carregada: ' + f.name + ' (' + dados.segs.length + ' trechos' + (dados.comTempo ? ', com horários' : '') + (conf.ok ? ', mesma duração do vídeo' : '') + '). Agora clique em INICIAR.');
       };
       leitor.readAsText(f, 'utf-8');
     };
-    const botaoPedido = el('button', { class: 'pf sec', id: 'pf-pedido-gpt', type: 'button' }, '✦ Copiar pedido pro ChatGPT');
-    const botaoResposta = el('button', { class: 'pf sec', id: 'pf-resposta-gpt', type: 'button' }, '⤓ Colar resposta');
+    // ChatGPT: copie o pedido, cole lá, copie a resposta e clique em "Colar resposta" (explicação fica na dica do botão)
+    const botaoPedido = el('button', { class: 'pf sec', id: 'pf-pedido-gpt', type: 'button', title: 'Copia o pedido com a transcrição e abre o ChatGPT. Cole lá (Ctrl+V e Enter) e copie a resposta.' }, '✦ Pedido pro ChatGPT');
+    const botaoResposta = el('button', { class: 'pf sec', id: 'pf-resposta-gpt', type: 'button', title: 'Depois de copiar a resposta do ChatGPT, clique aqui: eu busco esses produtos no Studio.' }, '⤓ Colar resposta');
     botaoPedido.onclick = () => { copiarPedidoGPT().catch(e => status('Erro: ' + e.message)); };
     botaoResposta.onclick = () => { if (ocupado) { status('Espere terminar o que está rodando.'); return; } colarRespostaGPT().catch(e => status('Erro: ' + e.message)); };
     const marca = el('div', { class: 'pf-marca' });
@@ -2133,17 +2702,18 @@
     marca.append(icone, el('div', {}, el('div', {}, 'Produtos Flow ', el('small', {}, 'v' + VERSAO)), el('div', { class: 'pf-pensa' }, 'procurando produtos…')));
     const verDetalhes = el('button', { id: 'pf-ver-detalhes' }, '☰ Detalhes');
     const avisarRod = el('button', { id: 'pf-avisar-rod' }, '⚑ Avisar erro');
+    const camadaNotas = el('div', { class: 'pf-notas', 'aria-hidden': 'true' });
     const painel = el('div', { id: 'pf-painel' },
-      el('header', {}, marca, el('div', { class: 'pf-bolinhas' }, engrenagem, fechar)),
+      camadaNotas,
+      el('header', {}, marca, el('div', { class: 'pf-bolinhas' }, atualizarB, engrenagem, fechar)),
+      faixaNova,
       el('section', {},
-        el('div', { class: 'pf-rotulo' }, 'De onde vem a transcrição'),
+        el('div', { class: 'pf-rotulo' }, 'Transcrição'),
         el('div', { class: 'pf-fontes' }, botaoPasta, botaoArquivo, botaoYt),
-        el('div', { id: 'pf-usando' }, ''),
-        el('div', { class: 'pf-links' }, trocarPasta, ' · ', procurarDeNovo, rotuloArquivo, entradaArquivo),
+        el('div', { class: 'pf-usando-linha' }, el('span', { id: 'pf-usando' }, ''), el('span', { class: 'pf-links', id: 'pf-links-pasta' }, trocarPasta, ' · ', procurarDeNovo, outroJeitoCaixa), rotuloArquivo, entradaArquivo),
+        dica,
         el('div', { class: 'pf-gpt' }, botaoPedido, botaoResposta),
-        el('div', { class: 'pf-links', style: 'margin-top:2px' }, 'Com o ChatGPT: copie o pedido, cole lá, copie a resposta e clique em "Colar resposta".'),
-        el('div', { class: 'pf-rotulo' }, 'Assunto do corte'), dica,
-        el('div', { id: 'pf-status' }, 'Abra o vídeo (detalhes) ou o rascunho e clique em Começar.')),
+        el('div', { id: 'pf-status' }, 'Abra o vídeo (detalhes) ou o rascunho e clique em INICIAR.')),
       el('section', { id: 'pf-conf', style: 'display:none' }),
       el('section', {}, el('div', { id: 'pf-acoes' })),
       el('section', { id: 'pf-det', style: 'display:none' }),
@@ -2151,6 +2721,7 @@
       el('section', { id: 'pf-ajustes', style: 'display:none' },
         el('h4', {}, 'Ajustes'),
         el('label', {}, autoCx, ' Automático (cobrir o vídeo todo)'), el('br'),
+        el('label', {}, notasCx, ' Notinhas no fundo do painel'), el('br'),
         el('label', {}, 'Quantos (manual) ', alvo),
         el('label', {}, 'Máximo ', maximo),
         el('label', {}, 'Mínimo ', minimo),
@@ -2174,8 +2745,10 @@
     numero(maximo, 'Máximo de produtos', 'maximo', 10);
     // não deixa o teclado do painel acionar atalhos do Studio
     for (const tipo of ['keydown', 'keyup', 'keypress']) painel.addEventListener(tipo, e => e.stopPropagation());
-    fechar.onclick = () => painel.classList.remove('aberto');
+    fechar.onclick = () => { painel.classList.remove('aberto'); document.documentElement.removeAttribute('data-produtos-flow-aberto'); };
     autoCx.onchange = () => { cfg.auto = autoCx.checked; GM_setValue('auto', cfg.auto); };
+    notasCx.onchange = () => { GM_setValue('notas', notasCx.checked); montarNotas(painel, camadaNotas, notasCx.checked); };
+    montarNotas(painel, camadaNotas, notasCx.checked);
     maximo.onchange = e => { cfg.maximo = Math.max(1, Math.min(30, Number(e.target.value) || 10)); GM_setValue('maximo', cfg.maximo); };
     alvo.onchange = e => { cfg.alvo = Math.max(1, Math.min(30, Number(e.target.value) || 10)); GM_setValue('alvo', cfg.alvo); };
     minimo.onchange = e => { cfg.minimo = Math.max(1, Math.min(30, Number(e.target.value) || 5)); GM_setValue('minimo', cfg.minimo); };
@@ -2189,14 +2762,69 @@
     const s = document.getElementById('pf-status'); if (s) s.textContent = msg;
     const l = document.getElementById('pf-log'); if (l) { l.textContent = log.map(x => x.t + '  ' + x.msg).join('\n'); l.scrollTop = l.scrollHeight; }
   }
+  function limparStatus() { const s = document.getElementById('pf-status'); if (s) s.textContent = ''; }
+  // ===== Notinhas verdes no fundo do vidro (Erik escolheu a 8, 01/12) =====
+  // Sobem devagar atrás do conteúdo. Com o mouse em cima do painel, as que estão perto fogem um pouco ("espantar").
+  // Só rodam com o painel aberto (painel fechado = display:none, não gasta nada). Desliga em ⚙ Ajustes.
+  let notasLigadas = null;
+  function montarNotas(painel, camada, ligar) {
+    if (notasLigadas) { notasLigadas.desligar(); notasLigadas = null; }
+    camada.textContent = '';
+    camada.style.display = ligar ? '' : 'none';
+    if (!ligar) return;
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    const notas = [];
+    for (let i = 0; i < 8; i++) {
+      const voo = el('div', { class: 'pf-nota-voo' });   // a subida (CSS)
+      const nota = el('div', { class: 'pf-nota' }, 'R$'); // o empurrão do mouse (JS)
+      voo.style.left = rnd(2, 82).toFixed(0) + '%';
+      voo.style.setProperty('--r', rnd(-22, 22).toFixed(0) + 'deg');
+      voo.style.setProperty('--esc', rnd(0.8, 1.1).toFixed(2));
+      voo.style.animationDuration = rnd(10, 16).toFixed(1) + 's';
+      voo.style.animationDelay = (-rnd(0, 16)).toFixed(1) + 's';
+      voo.append(nota); camada.append(voo); notas.push(nota);
+    }
+    // a camada fica sempre na parte visível do painel (acompanha a rolagem e o tamanho)
+    const ajusta = () => { camada.style.top = painel.scrollTop + 'px'; camada.style.height = painel.clientHeight + 'px'; camada.style.setProperty('--alt', (painel.clientHeight + 30) + 'px'); };
+    const ro = new ResizeObserver(ajusta); ro.observe(painel);
+    painel.addEventListener('scroll', ajusta, { passive: true }); ajusta();
+    // espantar: enquanto o mouse está no painel, as notas a menos de 110 px fogem até 34 px, de leve
+    let quadro = 0, dentro = false, mx = 0, my = 0, ultimo = 0;
+    const calcula = () => {
+      for (const n of notas) {
+        const r = n.getBoundingClientRect(), dx = r.left + r.width / 2 - mx, dy = r.top + r.height / 2 - my, d = Math.hypot(dx, dy) || 1;
+        const f = d < 110 ? (1 - d / 110) * 34 : 0;
+        n.style.setProperty('--dx', (dx / d * f).toFixed(1) + 'px'); n.style.setProperty('--dy', (dy / d * f).toFixed(1) + 'px');
+      }
+    };
+    // mouse parado em cima: continua espantando as notas que vão subindo até ele
+    const segue = () => { quadro = 0; if (!dentro) return; calcula(); quadro = requestAnimationFrame(segue); };
+    const mexe = e => {
+      mx = e.clientX; my = e.clientY; dentro = true;
+      const t = performance.now(); if (t - ultimo > 40) { ultimo = t; calcula(); }
+      if (!quadro) quadro = requestAnimationFrame(segue);
+    };
+    const sai = () => { dentro = false; cancelAnimationFrame(quadro); quadro = 0; for (const n of notas) { n.style.setProperty('--dx', '0px'); n.style.setProperty('--dy', '0px'); } };
+    painel.addEventListener('mousemove', mexe, { passive: true }); painel.addEventListener('mouseleave', sai);
+    notasLigadas = { desligar() { sai(); ro.disconnect(); painel.removeEventListener('scroll', ajusta); painel.removeEventListener('mousemove', mexe); painel.removeEventListener('mouseleave', sai); } };
+  }
+  // F: número que conta até o valor novo (rápido, ~0,3 s)
+  function animarNumero(elem, de, ate, pinta) {
+    cancelAnimationFrame(elem._pfNum || 0);
+    if (!Number.isFinite(de) || !Number.isFinite(ate) || de === ate || document.hidden || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) { pinta(ate); return; }
+    pinta(de || ate); // já mostra um número na hora (aba escondida não roda a contagem)
+    const t0 = performance.now(), dur = Math.min(450, 60 * Math.abs(ate - de) + 150);
+    const passo = agora => { const f = Math.min(1, (agora - t0) / dur); pinta(Math.round(de + (ate - de) * (1 - Math.pow(1 - f, 3)))); if (f < 1) elem._pfNum = requestAnimationFrame(passo); };
+    elem._pfNum = requestAnimationFrame(passo);
+  }
   function acoes(...botoes) { const a = document.getElementById('pf-acoes'); limpar(a); a.append(...botoes); }
   const btn = (txt, fn, classe = '') => el('button', { class: 'pf ' + classe, onclick: fn }, txt);
 
   function acoesInicio() {
-    acoes(btn('▶ Começar', () => {
+    acoes(btn('▶ INICIAR', () => {
       // permissão da pasta tem de ser pedida no próprio clique
       lerPasta().then(h => (h ? permissaoPasta(h) : false)).catch(() => false).finally(() => rodar(etapaProdutos));
-    }));
+    }, 'pf-brilho'));
     document.getElementById('pf-conf').style.display = 'none';
   }
   function acoesRodando() { acoes(btn('■ Parar', () => { parar = true; status('Parando…'); }, 'perigo')); }
@@ -2206,8 +2834,11 @@
   function mostrarDeteccao() {
     const d = ultimaDeteccao, box = limpar(document.getElementById('pf-det'));
     box.style.display = 'block';
-    box.append(...[
-      el('h4', {}, 'O que eu entendi do vídeo'),
+    // fica fechado: uma linha só; abre com um clique
+    const resumo = [d.convidados[0], d.temas[0]].filter(Boolean).map(x => String(x).replace(/ \(.*\)$/, '')).join(' · ');
+    const det = el('details', {}, el('summary', {}, el('span', {}, 'O que eu entendi' + (resumo ? ': ' + resumo : ''))));
+    box.append(det);
+    det.append(...[
       d.citados && d.citados.length ? el('div', {}, el('b', {}, 'Citado no corte: '), ...etiquetas(d.citados)) : null,
       el('div', {}, el('b', {}, 'Convidado: '), ...(d.convidados.length ? etiquetas(d.convidados) : [el('i', {}, 'não identificado')])),
       el('div', {}, el('b', {}, 'Assunto: '), ...(d.temas.length ? etiquetas(d.temas) : [el('i', {}, 'não identificado')])),
@@ -2240,6 +2871,7 @@
     const barra = el('div', { class: 'pf-tl' });
     const escala = el('div', { class: 'pf-tl-escala' });
     const aviso = el('div', { class: 'pf-tl-aviso' });
+    let primeiraLinha = true, nMostrado = 0;
     const desenharLinha = () => {
       limpar(barra); limpar(escala);
       if (!Number.isFinite(previa.duracao)) { const d = todos('video').map(v => v.duration).filter(n => Number.isFinite(n) && n > 0); if (d.length) previa.duracao = Math.max(...d); }
@@ -2249,11 +2881,14 @@
       barra.style.display = ''; escala.style.display = '';
       let plano = [];
       try { if (sel.length) plano = planoPorFala(dur, sel.map(p => (Number.isFinite(p.tempo) ? p.tempo : null))); } catch { plano = []; }
-      for (const t of plano) {
+      plano.forEach((t, i) => {
         const seg = el('div', { class: 'pf-tl-seg', title: mmss(t.inicio) + '–' + mmss(t.fim) + ' · ' + sel[t.linha].nome });
         seg.style.left = (t.inicio / dur * 100) + '%'; seg.style.width = Math.max(0.6, (t.fim - t.inicio) / dur * 100 - 0.4) + '%';
+        // G: na primeira vez, a linha do tempo enche pedaço por pedaço
+        if (primeiraLinha) { seg.classList.add('pf-enche'); seg.style.animationDelay = (i * 70) + 'ms'; }
         barra.append(seg);
-      }
+      });
+      if (plano.length) primeiraLinha = false;
       for (const f of [0, 0.25, 0.5, 0.75, 1]) escala.append(el('span', {}, mmss(Math.round(dur * f))));
       const precisa = produtosParaCobrir(dur), tem = sel.length + jaTem;
       aviso.textContent = tem >= precisa ? '✓ O vídeo todo fica coberto.' : 'Faltam ' + (precisa - tem) + ' produto(s) para cobrir o vídeo todo sem buraco.';
@@ -2261,14 +2896,21 @@
     };
     const atualizar = () => {
       const n = caixas.filter(x => x.c.checked).length;
-      marcar.textContent = n ? '✓ Marcar ' + n + ' produto' + (n > 1 ? 's' : '') : 'Escolha um produto';
+      // já avisa ANTES de marcar quantos faltam para não ficar buraco (cada produto cobre no máximo 1 min)
+      if (!Number.isFinite(previa.duracao)) { const d = todos('video').map(v => v.duration).filter(z => Number.isFinite(z) && z > 0); if (d.length) previa.duracao = Math.max(...d); }
+      const falta = Number.isFinite(previa.duracao) ? Math.max(0, produtosParaCobrir(previa.duracao) - n - jaTem) : 0;
+      // F: o número do botão sobe (ou desce) contando até o novo valor
+      const texto = k => (k ? '✓ Marcar ' + k + ' produto' + (k > 1 ? 's' : '') + (falta ? ' · faltam ' + falta : '') : 'Escolha um produto');
+      animarNumero(marcar, nMostrado, n, k => { marcar.textContent = texto(k); });
+      nMostrado = n;
+      try { mais.classList.toggle('pf-destaque', falta > 0); } catch {}
       caixas.forEach(x => x.card.classList.toggle('on', x.c.checked));
       desenharLinha();
     };
     const lista = el('div', { class: 'pf-cards' });
     const montarCard = x => {
       const { p, c } = x;
-      const sub = (p.rotulo === 'livro citado na fala' ? 'livro citado na fala' : ROTULO_ORIGEM[p.origem] || '') + (Number.isFinite(p.tempo) ? ' · falado em ' + mmss(p.tempo) : '') + (p.loja ? ' · ' + p.loja : '') + (p.recente ? ' · já usado num corte recente' : '');
+      const sub = (/^livro (citado na fala|do autor citado)$/.test(p.rotulo) ? p.rotulo : ROTULO_ORIGEM[p.origem] || '') + (Number.isFinite(p.tempo) ? ' · falado em ' + mmss(p.tempo) : '') + (p.loja ? ' · ' + p.loja : '') + (p.recente ? ' · já usado num corte recente' : '');
       const foto = el('div', { class: 'pf-foto' });
       if (p.img) { const im = el('img', { src: p.img, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }); im.onerror = () => im.remove(); foto.append(im); }
       const alternativas = (previa.alternativas.get(p.busca) || []).filter(a => a.nome !== p.nome && !caixas.some(y => y.p.nome === a.nome));
@@ -2294,7 +2936,12 @@
       x.wrap = el('div', {}, x.card, opcoes);
       return x.wrap;
     };
-    for (const x of caixas) lista.append(montarCard(x));
+    caixas.forEach((x, i) => {
+      const w = montarCard(x);
+      // B: na primeira vez, os cartões entram um por um
+      if (!escolhidosAntes) { w.classList.add('pf-entra'); w.style.animationDelay = Math.min(i, 12) * 60 + 'ms'; }
+      lista.append(w);
+    });
     const todosL = el('a', {}, 'Todos'), nenhumL = el('a', {}, 'Nenhum');
     todosL.onclick = () => { caixas.forEach(x => { x.c.checked = true; }); atualizar(); };
     nenhumL.onclick = () => { caixas.forEach(x => { x.c.checked = false; }); atualizar(); };
@@ -2309,7 +2956,7 @@
         status('+' + extras.length + ' sugestão(ões) no fim da lista.');
         return;
       }
-      if (!previa.pulados.length) { status('Não tenho mais sugestões. Digite um assunto no campo "Assunto do corte" e clique em Começar de novo.'); return; }
+      if (!previa.pulados.length) { status('Não tenho mais sugestões. Digite um assunto no campo "Assunto do corte" e clique em INICIAR de novo.'); return; }
       rodar(async () => {
         const painel = await abrirSeletor();
         for (const q of previa.pulados.splice(0, 5)) { const r = await buscarComCache(painel, q); previa.achados.push(...r.aceitos); }
@@ -2322,11 +2969,11 @@
     box.append(...[
       el('div', { class: 'pf-cab' }, el('b', {}, 'Sugestões'), el('span', {}, todosL, ' · ', nenhumL)),
       candidatos.length ? null : el('div', { class: 'pf-alerta' }, 'Não achei nenhum produto que combine. Use os itens coringa (⚙ Ajustes) ou marque à mão.'),
-      el('div', { class: 'pf-sub', style: 'margin:0 2px 8px' }, 'Nada foi marcado ainda. Toque nos cartões para escolher; ⇄ mostra outras opções.'),
+      el('div', { class: 'pf-sub', style: 'margin:0 2px 8px' }, 'Toque para escolher · ⇄ outras opções'),
       lista,
       el('div', { class: 'pf-rotulo' }, 'Onde cada produto vai aparecer'), barra, escala, aviso].filter(Boolean));
     atualizar();
-    acoes(marcar, mais, btn('Cancelar', () => { etapa = 'inicio'; acoesInicio(); status('Cancelado. Nada foi marcado.'); }, 'sec'), btnAvisar());
+    acoes(marcar, mais, btn('Cancelar', () => { etapa = 'inicio'; acoesInicio(); status('Cancelado. Nada foi marcado.'); }, 'sec'));
   }
 
   // Botão de avisar: abre um relatório no GitHub do script (o Claude lê de lá) e copia o relatório completo.
@@ -2376,25 +3023,30 @@
   function mostrarConferencia(total, marcados, pouco) {
     const box = limpar(document.getElementById('pf-conf'));
     box.style.display = 'block';
+    limparStatus();
+    // F: o total de produtos marcados conta de 0 até o número
+    const totalB = el('b', {}, (total ?? '?') + ' produto(s) marcado(s). ');
+    if (Number.isFinite(total)) animarNumero(totalB, 0, total, k => { totalB.textContent = k + ' produto(s) marcado(s). '; });
     box.append(...[
       el('h4', {}, '⏸ Parada 1 — confira os produtos'),
-      el('div', { class: pouco ? 'pf-alerta' : 'pf-ok' }, el('b', {}, (total ?? '?') + ' produto(s) marcado(s)'),
-        pouco ? ' — abaixo do mínimo de ' + cfg.minimo + '. Você pode marcar mais à mão na janela do Studio.' : ''),
-      el('ol', { id: 'pf-lista' }, ...marcados.map(p => el('li', {}, p.nome + ' ', el('span', { style: 'color:#888' }, '(' + p.rotulo + ')')))),
-      el('div', { style: 'color:#aaa;margin-top:6px' }, 'Olhe a janela "Marcar produtos". Tire (botão do produto) ou acrescente à mão o que quiser. Quando estiver tudo certo:')].filter(Boolean));
-    acoes(btn('✔ Está certo — marcar os tempos', () => rodar(etapaTempos)), btn('Parar aqui', () => { etapa = 'inicio'; acoesInicio(); status('Parado. Nada mais será feito.'); }, 'sec'), btnAvisar());
+      el('div', { class: pouco ? 'pf-alerta' : 'pf-ok' }, totalB,
+        pouco ? 'Abaixo do mínimo de ' + cfg.minimo + ': dá para marcar mais à mão no Studio.' : 'Confira na janela do Studio; tire ou ponha à mão o que quiser.'),
+      el('details', { style: 'margin-top:6px' }, el('summary', {}, 'Ver a lista'), el('ol', { id: 'pf-lista' }, ...marcados.map(p => el('li', {}, p.nome + ' ', el('span', { style: 'color:#888' }, '(' + p.rotulo + ')')))))].filter(Boolean));
+    acoes(btn('✔ Está certo — marcar os tempos', () => rodar(etapaTempos)), btn('Parar aqui', () => { etapa = 'inicio'; acoesInicio(); status('Parado. Nada mais será feito.'); }, 'sec'));
   }
 
   function mostrarFinal() {
     const box = limpar(document.getElementById('pf-conf'));
     box.style.display = 'block';
+    // um aviso só: o que fazer agora (+ quantos faltam, se sobrou buraco); a linha amarela repetiria o mesmo
+    const falta = ultimaCobertura && ultimaCobertura.faltaProdutos;
+    limparStatus();
     box.append(...[
       el('h4', {}, '⏸ Parada 2 — confira os tempos'),
-      ultimaCobertura && ultimaCobertura.faltaProdutos ? el('div', { class: 'pf-alerta' }, 'Sobrou trecho sem produto: cada produto cobre no máximo 1 minuto. Para cobrir o vídeo todo, faltam ' + ultimaCobertura.faltaProdutos + ' produto(s) — volte, marque mais e rode os tempos de novo.') : null,
-      el('div', { class: 'pf-ok' }, 'Os tempos foram colocados. ', el('b', {}, 'Confira na janela do Studio'), ' e, se estiver tudo certo, clique em ', el('b', {}, '"Pronto"'), '.', el('br'),
-        'Em vídeo já publicado, depois clique também em ', el('b', {}, '"Salvar"'), ' no alto da página.'),
-      el('div', { style: 'color:#aaa;margin-top:6px' }, 'O script não clica em Pronto, Salvar nem Publicar.')].filter(Boolean));
-    acoes(btn('Fechar / novo vídeo', () => { etapa = 'inicio'; cfg.dica = ''; const d = document.getElementById('pf-dica'); if (d) d.value = ''; acoesInicio(); status('Pronto para o próximo vídeo.'); }, 'sec'), btnAvisar());
+      el('div', { class: falta ? 'pf-alerta' : 'pf-ok' },
+        el('b', {}, 'Tempos colocados.'), ' Confira no Studio e clique em ', el('b', {}, 'Pronto'), ' (em vídeo publicado, depois ', el('b', {}, 'Salvar'), ').',
+        falta ? el('div', { style: 'margin-top:4px' }, 'Ficou buraco: faltam ' + falta + ' produto(s) para cobrir o vídeo todo (cada um cobre até 1 min).') : null)].filter(Boolean));
+    acoes(btn('Fechar / novo vídeo', () => { etapa = 'inicio'; cfg.dica = ''; const d = document.getElementById('pf-dica'); if (d) d.value = ''; acoesInicio(); status('Pronto para o próximo vídeo.'); }, 'sec'));
   }
 
   async function rodar(fn) {
@@ -2407,8 +3059,8 @@
       registrar('ERRO: ' + e.message, diagnostico());
       const box = document.getElementById('pf-conf');
       box.style.display = 'block';
-      limpar(box).append(el('div', { class: 'pf-alerta' }, el('b', {}, 'Deu erro: '), e.message, el('br'), 'Clique em "Copiar relatório" e cole na conversa com o Claude.'));
-      acoes(btn('▶ Começar de novo', () => rodar(etapaProdutos)), btnAvisar(), ...(etapa === 'conferir-produtos' ? [btn('Tentar só os tempos', () => rodar(etapaTempos), 'sec')] : []));
+      limpar(box).append(el('div', { class: 'pf-alerta' }, el('b', {}, 'Deu erro: '), e.message, el('br'), 'Para avisar, use "⚑ Avisar erro" ou "⧉ Relatório" aqui embaixo.'));
+      acoes(btn('▶ INICIAR', () => rodar(etapaProdutos), 'pf-brilho'), ...(etapa === 'conferir-produtos' ? [btn('Tentar só os tempos', () => rodar(etapaTempos), 'sec')] : []));
     } finally { ocupado = false; pensar(false); try { atualizarFonte(); } catch {} }
   }
 
