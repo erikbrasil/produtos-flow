@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Produtos Flow — marcar produtos no YouTube Studio
 // @namespace    produtos-flow.cortes
-// @version      1.21.1
+// @version      1.21.2
 // @description  Escolhe produtos ligados ao convidado e ao assunto do corte, marca no Studio, distribui os tempos e PARA para conferência humana. Não salva nada sozinho. Sem IA.
 // @match        https://studio.youtube.com/*
 // @grant        GM_xmlhttpRequest
@@ -35,7 +35,7 @@
 
 (function () {
   'use strict';
-  const VERSAO = '1.21.1';
+  const VERSAO = '1.21.2';
 
   // ====================================================================================
   //  LISTAS — para acrescentar convidado ou tema, copie um bloco e troque os textos.
@@ -1125,8 +1125,7 @@
       if (passo < TEMPO_MIN) throw Error('Não cabem ' + n + ' tempos de pelo menos ' + TEMPO_MIN + ' segundos neste vídeo.');
       inicios = Array.from({ length: n }, (_, i) => Math.floor(30 + i * passo));
     } else {
-      const passo = n > 1 ? (disponivel - TEMPO_MAX) / (n - 1) : 0; // produtos de menos: buracos iguais
-      inicios = Array.from({ length: n }, (_, i) => Math.floor(30 + i * passo));
+      inicios = Array.from({ length: n }, (_, i) => 30 + i * TEMPO_MAX); // produtos de menos: colados a partir de 0:30
     }
     return inicios.map((ini, i) => ({ indice: i, inicio: ini, fim: Math.min(ini + TEMPO_MAX, inicios[i + 1] ?? fim, fim) }));
   }
@@ -1155,11 +1154,9 @@
       const L = util / n;
       inicios = ordem.map((_, i) => Math.round(30 + i * L));
     } else {
-      // poucos produtos: cada um fica 1 minuto inteiro, o mais perto possível de quando é falado, sem encavalar
-      inicios = ordem.map(o => o.d);
-      for (let i = 0; i < n; i++) inicios[i] = Math.max(inicios[i], i ? inicios[i - 1] + TEMPO_MAX : 30);
-      for (let i = n - 1; i >= 0; i--) inicios[i] = Math.min(inicios[i], i < n - 1 ? inicios[i + 1] - TEMPO_MAX : fim - TEMPO_MAX);
-      for (let i = 0; i < n; i++) inicios[i] = Math.round(Math.max(inicios[i], i ? inicios[i - 1] + TEMPO_MAX : 30));
+      // poucos produtos: todos COLADOS, um atrás do outro, a partir de 0:30, 1 minuto cada, na ordem em que são
+      // falados (Erik 01/12: "tem que ser coladinho sempre" — nada de vão entre um produto e outro)
+      inicios = ordem.map((_, i) => 30 + i * TEMPO_MAX);
     }
     return ordem.map((o, i) => ({ indice: i, linha: o.linha, inicio: inicios[i], fim: Math.min(inicios[i] + TEMPO_MAX, i + 1 < n ? inicios[i + 1] : fim, fim) }));
   }
