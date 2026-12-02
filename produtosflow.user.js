@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Produtos Flow — marcar produtos no YouTube Studio
 // @namespace    produtos-flow.cortes
-// @version      1.21.3
+// @version      1.22.0
 // @description  Escolhe produtos ligados ao convidado e ao assunto do corte, marca no Studio, distribui os tempos e PARA para conferência humana. Não salva nada sozinho. Sem IA.
 // @match        https://studio.youtube.com/*
 // @grant        GM_xmlhttpRequest
@@ -35,7 +35,7 @@
 
 (function () {
   'use strict';
-  const VERSAO = '1.21.3';
+  const VERSAO = '1.22.0';
 
   // ====================================================================================
   //  LISTAS — para acrescentar convidado ou tema, copie um bloco e troque os textos.
@@ -322,18 +322,18 @@
   const MAPA_FALA = [
     { chaves: ['impost*', 'tribut*', 'carga tributaria', 'receita federal', 'sonega*'], buscas: [['Livro sistema tributário brasileiro', [['livro'], ['tribut*', 'imposto*']]], ['Livro planejamento tributário', [['livro'], ['tribut*']]]] },
     { chaves: ['divida*', 'endivid*', 'calote*', 'credito', 'juros', 'emprestimo*'], buscas: [['Livro como sair das dívidas', [['livro'], ['divida*', 'endivid*', 'financ*']]], ['Livro finanças pessoais', [['livro'], ['financ*']]]] },
-    { chaves: ['empresari*', 'microempres*', 'pequena* empresa*', 'pme', 'empreend*', 'padaria*', 'comercio', 'dono de'], buscas: [['Livro gestão de pequenas empresas', [['livro'], ['empresa*', 'gestao', 'negocio*']]], ['Livro empreendedorismo', [['livro'], ['empreend*', 'negocio*', 'empresa*']]]] },
+    { chaves: ['empresari*', 'microempres*', 'pequena* empresa*', 'pme', 'empreend*', 'padaria*'], buscas: [['Livro gestão de pequenas empresas', [['livro'], ['empresa*', 'gestao', 'negocio*']]], ['Livro empreendedorismo', [['livro'], ['empreend*', 'negocio*', 'empresa*']]]] },
     { chaves: ['fluxo de caixa', 'caixa da empresa', 'contabil*', 'contador*', 'balanco'], buscas: [['Livro fluxo de caixa', [['livro'], ['caixa', 'financ*', 'contab*']]]] },
-    { chaves: ['mercado de capita*', 'equity', 'acoes', 'bolsa de valores', 'investiment*', 'investidor*', 'socio*'], buscas: [['Livro mercado de capitais', [['livro'], ['capitais', 'investiment*', 'acoes', 'bolsa']]], ['O Investidor Inteligente', [['investidor inteligente']]]] },
+    { chaves: ['mercado de capita*', 'equity', 'acoes da bolsa', 'acoes na bolsa', 'bolsa de valores', 'investiment*', 'investidor*'], buscas: [['Livro mercado de capitais', [['livro'], ['capitais', 'investiment*', 'acoes', 'bolsa']]], ['O Investidor Inteligente', [['investidor inteligente']]]] },
     { chaves: ['recuperacao judicial', 'falencia', 'falir', 'quebrando', 'quebrou', 'faliu'], buscas: [['Livro recuperação judicial e falência', [['livro', 'manual', 'curso'], ['recuperacao', 'falencia']]]] },
     { chaves: ['projeto* de lei', 'legisla*', 'deputad*', 'senado', 'senador*', 'camara dos deputados', 'congresso', 'votacao'], buscas: [['Livro processo legislativo', [['livro'], ['legislativ*', 'congresso', 'parlament*']]], ['Livro como funciona o Congresso', [['livro'], ['congresso', 'parlament*', 'legislativ*']]]] },
-    { chaves: ['6x1', '6 por 1', '6 por1', 'seis por um', 'escala*', 'jornada*', 'clt', 'carteira assinada', 'trabalhador*', 'funcionario*', 'salario*'], buscas: [['CLT Consolidação das Leis do Trabalho', [['clt', 'consolidacao das leis do trabalho']]], ['Livro direito do trabalho', [['livro', 'manual', 'curso'], ['trabalh*']]]] },
+    { chaves: ['6x1', '6 por 1', '6 por1', 'seis por um', 'escala 6*', 'escala seis', 'jornada de trabalho', 'clt', 'carteira assinada', 'direito* trabalhista*', 'reforma trabalhista'], buscas: [['CLT Consolidação das Leis do Trabalho', [['clt', 'consolidacao das leis do trabalho']]], ['Livro direito do trabalho', [['livro', 'manual', 'curso'], ['trabalh*']]]] },
     { chaves: ['luta de classes', 'marx*', 'comunis*', 'socialis*', 'proletari*', 'burgues*', 'mais-valia', 'mais valia'], buscas: [['O Capital Karl Marx', [['capital'], ['marx']]], ['Manifesto Comunista', [['manifesto'], ['comunista']]]] },
     { chaves: ['liberal*', 'libertari*', 'livre mercado', 'capitalis*', 'mises', 'hayek', 'privatiza*'], buscas: [['As Seis Lições Mises', [['seis licoes', 'mises']]], ['O Caminho da Servidão', [['caminho da servidao']]]] },
     { chaves: ['estado brasileiro', 'burocra*', 'funcionalismo', 'concursad*', 'estatal', 'estatais', 'servidor* publico*'], buscas: [['Os Donos do Poder Raymundo Faoro', [['donos do poder']]], ['Livro burocracia no Brasil', [['livro'], ['burocra*', 'estado']]]] },
     { chaves: ['corrup*', 'licitac*', 'propina*', 'desvio*', 'lava jato', 'mensalao'], buscas: [['Livro corrupção no Brasil', [['livro'], ['corrup*', 'lava jato', 'propina']]]] },
-    { chaves: ['regular a internet', 'regulacao', 'regulamenta*', 'censura*', 'liberdade de expressao', 'fake news', 'pl 2630'], buscas: [['Livro liberdade de expressão', [['livro'], ['liberdade', 'expressao', 'censura']]]] },
-    { chaves: ['transito', 'mobilidade', 'transporte publico', 'onibus', 'metro', 'cidade* brasileira*', 'urbanism*'], buscas: [['Livro mobilidade urbana', [['livro'], ['mobilidade', 'urban*', 'cidade*', 'transito']]]] },
+    { chaves: ['regular a internet', 'regular as redes', 'regulacao das redes', 'regulacao da internet', 'censura*', 'liberdade de expressao', 'fake news', 'pl 2630'], buscas: [['Livro liberdade de expressão', [['livro'], ['liberdade', 'expressao', 'censura']]]] },
+    { chaves: ['mobilidade', 'mobilidade urbana', 'transporte publico', 'urbanism*'], buscas: [['Livro mobilidade urbana', [['livro'], ['mobilidade', 'urban*', 'cidade*', 'transito']]]] },
     { chaves: ['populis*', 'demagog*', 'totalitar*', 'propaganda politica'], buscas: [['Livro A Revolução dos Bichos', [['revolucao dos bichos']]], ['Livro 1984 George Orwell', [['1984'], ['orwell']]]] },
     { chaves: ['democracia', 'ditadura', 'autoritar*', 'golpe*', 'eleic*'], buscas: [['Como as Democracias Morrem', [['democracias morrem']]]] },
     { chaves: ['inflacao', 'banco central', 'taxa selic', 'selic', 'pib', 'recessao', 'economia brasileira'], buscas: [['Livro economia brasileira', [['livro'], ['economia', 'economic*']]], ['Economia Numa Única Lição', [['unica licao']]]] },
@@ -346,17 +346,17 @@
     { chaves: ['judeu*', 'judia*', 'judaismo', 'judaic*', 'sionis*', 'holocausto', 'antissemit*', 'antisemit*'], buscas: [['Livro história do povo judeu', [['livro'], ['judeu*', 'judaismo', 'judaic*', 'judia*']]], ['Livro sionismo', [['livro'], ['sionis*']]], ['O Diário de Anne Frank', [['anne frank']]]] },
     { chaves: ['israel', 'palestin*', 'gaza', 'hamas', 'oriente medio'], buscas: [['Livro Oriente Médio', [['livro'], ['oriente medio', 'israel', 'palestin*']]], ['Livro Palestina', [['livro'], ['palestin*', 'gaza']]]] },
     { chaves: ['estados unidos', 'eua', 'trump', 'americano*'], buscas: [['Livro Estados Unidos história', [['livro'], ['estados unidos', 'america*']]]] },
-    { chaves: ['escola*', 'educacao', 'professor*', 'ensino', 'universidade*', 'faculdade*'], buscas: [['Livro educação no Brasil', [['livro'], ['educac*', 'ensino', 'escola']]]] },
+    { chaves: ['escola*', 'educacao', 'ensino', 'universidade*', 'faculdade*'], buscas: [['Livro educação no Brasil', [['livro'], ['educac*', 'ensino', 'escola']]]] },
     { chaves: ['ansiedade', 'depressao', 'fazer terapia', 'faco terapia', 'terapeuta*', 'psicolog*', 'saude mental', 'burnout'], buscas: [['Livro ansiedade', [['livro'], ['ansiedade', 'mente', 'emoc*']]]] },
     { chaves: ['filosof*', 'nietzsche', 'platao', 'aristoteles', 'socrates', 'estoic*', 'seneca'], buscas: [['Livro filosofia', [['livro'], ['filosof*', 'estoic*']]], ['Meditações Marco Aurélio', [['meditacoes'], ['marco aurelio']]]] },
-    { chaves: ['biblia', 'deus', 'igreja*', 'jesus', 'fe crista'], buscas: [['Bíblia Sagrada', [['biblia']]]] },
-    { chaves: ['celular*', 'redes sociais', 'rede social', 'tiktok', 'instagram', 'vicio em tela', 'dopamina'], buscas: [['Livro Nação Dopamina', [['dopamina']]], ['Livro vício em redes sociais', [['livro'], ['redes sociais', 'digital', 'celular']]]] },
+    { chaves: ['biblia', 'igreja*', 'jesus', 'fe crista'], buscas: [['Bíblia Sagrada', [['biblia']]]] },
+    { chaves: ['redes sociais', 'rede social', 'tiktok', 'vicio em tela', 'vicio no celular', 'dopamina'], buscas: [['Livro Nação Dopamina', [['dopamina']]], ['Livro vício em redes sociais', [['livro'], ['redes sociais', 'digital', 'celular']]]] },
     { chaves: ['inteligencia artificial', 'chatgpt', 'robo*', 'automacao'], buscas: [['Livro inteligência artificial', [['livro'], ['inteligencia artificial', 'ia']]]] },
-    { chaves: ['games', 'videogame*', 'playstation', 'xbox', 'nintendo', 'jogar'], buscas: [['Controle PS5 DualSense', [['dualsense', 'controle']]], ['Headset gamer', [['headset']]]] },
+    { chaves: ['videogame*', 'playstation', 'xbox', 'nintendo', 'ps5'], buscas: [['Controle PS5 DualSense', [['dualsense', 'controle']]], ['Headset gamer', [['headset']]]] },
     { chaves: ['nutric*', 'nutricionist*', 'gordura*', 'carboidrat*', 'insulina', 'jejum', 'acucar', 'low carb', 'cetogenic*', 'keto', 'emagrec*', 'obesidade', 'glicose', 'diabet*', 'colesterol', 'trigo', 'gluten'], buscas: [['Livro nutrição', [['livro'], ['nutric*', 'alimenta*', 'dieta*']]], ['Livro low carb', [['livro'], ['low carb', 'cetogenic*', 'carboidrat*']]], ['Livro jejum intermitente', [['livro'], ['jejum']]], ['Barriga de Trigo William Davis', [['barriga de trigo']]]] },
     { chaves: ['cortisol', 'hormoni*', 'testosteron*', 'estrogeni*', 'tireoide', 'endocrin*', 'menopausa', 'reposicao hormonal'], buscas: [['Livro hormônios', [['livro'], ['hormoni*', 'endocrin*', 'cortisol', 'tireoide']]], ['Livro saúde hormonal', [['livro'], ['hormon*', 'saude']]]] },
     { chaves: ['exame* de sangue', 'exames', 'check-up', 'checkup', 'hemograma', 'laboratori*'], buscas: [['Livro exames laboratoriais', [['livro', 'manual', 'guia'], ['exame*', 'laboratori*']]], ['Medidor de pressão digital', [['medidor', 'aparelho', 'monitor'], ['pressao']]]] },
-    { chaves: ['caneta*', 'canetinha*', 'ozempic', 'mounjaro', 'semaglutida', 'tirzepatida', 'wegovy', 'emagrec*', 'obesidade'], buscas: [['Livro emagrecimento', [['livro'], ['emagrec*', 'obesidade', 'peso']]], ['Balança de bioimpedância', [['balanca'], ['bioimpedancia', 'corporal']]]] },
+    { chaves: ['caneta* emagrec*', 'caneta* de emagrec*', 'canetinha* emagrec*', 'ozempic', 'mounjaro', 'semaglutida', 'tirzepatida', 'wegovy', 'emagrec*', 'obesidade'], buscas: [['Livro emagrecimento', [['livro'], ['emagrec*', 'obesidade', 'peso']]], ['Balança de bioimpedância', [['balanca'], ['bioimpedancia', 'corporal']]]] },
     { chaves: ['vitamina*', 'suplement*', 'magnesio', 'omega 3', 'zinco'], buscas: [['Vitamina D3', [['vitamina d']]], ['Magnésio suplemento', [['magnesio']]], ['Ômega 3', [['omega']]]] },
     { chaves: ['academia', 'treino*', 'musculacao', 'dieta*', 'whey', 'creatina'], buscas: [['Creatina', [['creatina']]], ['Whey protein', [['whey']]]] },
     { chaves: ['guerra mundial', 'nazis*', 'hitler', 'segunda guerra'], buscas: [['Livro Segunda Guerra Mundial', [['livro'], ['segunda guerra', 'guerra mundial']]]] },
@@ -412,17 +412,30 @@
     return AUTORES.map(a => ({ ...a, n: frequencia(texto, a.chaves) })).filter(a => a.n > 0)
       .sort((x, y) => y.n - x.n).slice(0, 5).map(a => ({ ...a, tempo: momentoNaFala(segs || [], a.chaves) }));
   }
-  // Trecho de propaganda no fim do corte ("acessa esse QR code", "cupom") não conta como assunto.
+  // PROPAGANDA não conta como assunto (a cadeira gamer do patrocinador virava produto, "Black Friday do grupão" virava busca).
+  // Fim do corte: corta 2 trechos antes da primeira chamada (últimos 25%). Meio do corte: tira a chamada e 2 trechos de cada lado.
+  const PROPAGANDA_FIM = /\b(qr ?code|cupom|cupons|link na descri|patrocin|parceir[oa]s? do (canal|flow|programa)|acesse|acessa esse|use o c[oó]digo|black friday|desconto|frete gr[aá]tis)/i;
+  const PROPAGANDA_MEIO = /\b(qr ?code|cupom|cupons|link na descri|patrocin|use o c[oó]digo|black friday|grup[aã]o do flow)/i;
   function semPropaganda(segs) {
     if (!segs || !segs.length) return segs || [];
     const fim = segs[segs.length - 1].ini || 0;
-    const corte = segs.findIndex(sg => sg.ini >= fim * 0.8 && /\b(qr ?code|cupom|link na descri|patrocin|parceir[oa] do (canal|flow)|acesse|acessa esse)\b/i.test(sg.texto));
-    return corte > 0 ? segs.slice(0, Math.max(1, corte - 1)) : segs;
+    const corte = segs.findIndex(sg => sg.ini >= fim * 0.75 && PROPAGANDA_FIM.test(sg.texto));
+    const out = corte > 0 ? segs.slice(0, Math.max(1, corte - 2)) : segs.slice();
+    const tirar = new Set();
+    out.forEach((sg, i) => { if (PROPAGANDA_MEIO.test(sg.texto)) for (let k = i - 2; k <= i + 2; k++) tirar.add(k); });
+    const limpo = tirar.size ? out.filter((_, i) => !tirar.has(i)) : out;
+    return limpo.length ? limpo : out;
   }
   const FRASE_VAZIAS = new Set(('pela pelo pelas pelos modo geral area dela dele deles delas toda todo vez vezes jeito forma fala falar ' +
     'sobre assim aqui isso essa esse cara caras irmao velho mano galera tipo onde quando porque entao mesmo mesma deus ceu').split(' '));
   // palavrão e xingamento não viram busca ("livro segue de otário")
   const PALAVROES = new Set('otario otarios otaria idiota idiotas burro burros burra imbecil imbecis babaca babacas merda merdas porra caralho foda fodase foder puta putas cacete bosta'.split(' '));
+  // Frase de enchimento: tem número, tempo, verbo comum ou propaganda ("dois minutos", "consegue parar", "black friday")
+  const PALAVRAS_ENCHIMENTO = new Set(('um uma dois duas tres quatro cinco seis sete oito nove dez onze doze vinte trinta cem mil milhao milhoes bilhao ' +
+    'minuto minutos segundo segundos hora horas dia dias ano anos mes meses semana semanas vez vezes ponto vista ' +
+    'consegue conseguir consegui parar fazer falar ficar dizer pegar botar colocar comprar pagar ganhar perder chegar passar deixar querer ' +
+    'gostar achar pensar saber entender olhar vamos vai vou pode posso tava estava ta tem tinha pras pros black friday cupom desconto codigo link').split(' '));
+  const ehFraseVazia = frase => norm(frase).split(' ').some(w => PALAVRAS_ENCHIMENTO.has(w) || /^\d+$/.test(w));
   // Expressões repetidas na fala ("mercado de capitais", "recuperação judicial"), sem dicionário.
   function expressoesDaFala(texto) {
     const ws = norm(texto).split(' ');
@@ -453,18 +466,19 @@
     const out = [];
     for (const e of MAPA_FALA) {
       const n = frequencia(texto, e.chaves);
-      if (n >= 2) out.push({ n, buscas: e.buscas, chaves: e.chaves, tempo: momentoNaFala(limpos, e.chaves) });
+      // assunto só vale com 2 palavras-chave DIFERENTES ou falado 3 vezes ("meu Deus" 2× não é corte de Bíblia)
+      const distintas = n >= 2 ? e.chaves.filter(k => frequencia(texto, [k]) > 0).length : 0;
+      if (n >= 3 || (n >= 2 && distintas >= 2)) out.push({ n, buscas: e.buscas, chaves: e.chaves, tempo: momentoNaFala(limpos, e.chaves) });
     }
     out.sort((a, b) => b.n - a.n);
     const cobertas = out.flatMap(o => o.chaves);
-    // expressões que nenhum item do dicionário cobre viram "livro <expressão>"
-    // expressões repetidas viram "livro <expressão>" (menos as que são só uma palavra-chave do dicionário)
-    const extras = expressoesDaFala(texto).filter(x => !cobertas.some(c => norm(c.replace(/\*/g, '')) === x.frase)).slice(0, 3).map(x => {
+    // expressões repetidas (3+ vezes) que o dicionário não cobre viram "livro <expressão>" — sempre com "livro" exigido
+    // e com as palavras INTEIRAS; frase de enchimento ("dois minutos", "consegue parar", "ponto de vista") fica de fora
+    const extras = expressoesDaFala(texto).filter(x => x.n >= 3 && !ehFraseVazia(x.frase) && !cobertas.some(c => norm(c.replace(/\*/g, '')) === x.frase)).slice(0, 3).map(x => {
       const fortes = palavrasFortes(x.frase);
-      return { n: x.n, chaves: [x.frase], tempo: momentoNaFala(limpos, [x.frase]), buscas: [['livro ' + x.frase, [['livro'], ...fortes.map(w => [w.length > 4 ? w.slice(0, w.length - 1) + '*' : w])]]] };
+      return { n: x.n, expressao: true, chaves: [x.frase], tempo: momentoNaFala(limpos, [x.frase]), buscas: [['livro ' + x.frase, [['livro', 'livros'], ...fortes.map(w => [w, w + 's'])]]] };
     });
-    const fortes = extras.filter(x => x.n >= 3), fracos = extras.filter(x => x.n < 3);
-    return [...fortes, ...out.slice(0, 8), ...fracos];
+    return [...extras, ...out.slice(0, 8)];
   }
 
   // ====================================================================================
@@ -474,14 +488,24 @@
   const norm = s => String(s || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
     .replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ');
 
-  // termo com * no fim = "palavra que começa com"
+  // termo com * = "palavra que começa com". Vale em qualquer palavra da expressão: 'caneta* emagrec*' acha
+  // "canetas emagrecedoras" (antes o * do meio era ignorado e 'pequena* empresa*' nunca achava nada).
+  const _reTermo = new Map();
+  function reTermo(termo) {
+    if (_reTermo.has(termo)) return _reTermo.get(termo);
+    const partes = String(termo || '').trim().split(/\s+/).map(tk => {
+      const pref = tk.endsWith('*'), b = norm(pref ? tk.slice(0, -1) : tk);
+      return b ? b.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + (pref ? '[a-z0-9]*' : '') : '';
+    }).filter(Boolean);
+    const re = partes.length ? new RegExp(' ' + partes.join(' ') + '(?= )', 'g') : null;
+    _reTermo.set(termo, re);
+    return re;
+  }
   function tem(texto, termo) {
-    const t = ' ' + norm(texto) + ' ';
-    const prefixo = termo.endsWith('*');
-    const p = norm(prefixo ? termo.slice(0, -1) : termo);
-    if (!p) return false;
-    if (!prefixo) return t.includes(' ' + p + ' ');
-    return t.includes(' ' + p);
+    const re = reTermo(termo);
+    if (!re) return false;
+    re.lastIndex = 0;
+    return re.test(' ' + norm(texto) + ' ');
   }
   const temAlgum = (texto, termos) => termos.some(x => tem(texto, x));
   const contar = (texto, termos) => termos.reduce((n, x) => n + (tem(texto, x) ? 1 : 0), 0);
@@ -549,6 +573,9 @@
 
   function detectar({ titulo, descricao, tags, tituloEpisodio, extras, wiki, transcricao, segs }) {
     const desc = limparDescricao(descricao);
+    // a fala SEM a propaganda é o que conta para assunto, palavras mais faladas, autores e aprovados
+    const segsLimpos = segs ? semPropaganda(segs) : [];
+    const falaLimpa = segsLimpos.length ? segsLimpos.map(s => s.texto).join(' ') : (transcricao || '');
     // convidado extra com o mesmo nome de um da lista: junta as buscas dos dois
     const todos = CONVIDADOS.map(c => ({ ...c }));
     for (const x of lerExtras(extras)) {
@@ -601,7 +628,7 @@
       if (textoWiki) pontos += Math.min(2, contar(textoWiki, t.chaves)); // profissão do convidado (Wikipédia)
       for (const c of convidados) if ((c.temas || []).includes(id)) pontos += 2; // assunto típico do convidado
       // a fala do corte (legenda automática) conta como assunto DO CORTE
-      const naFala = transcricao ? frequencia(transcricao, t.chaves) : 0;
+      const naFala = falaLimpa ? frequencia(falaLimpa, t.chaves) : 0;
       pontos += Math.min(6, naFala);
       const noTitulo = contar(titulo || '', t.chaves) > 0;
       const doCorte = noTitulo || naFala >= 3;
@@ -622,13 +649,13 @@
     const temasFinais = (forte.length ? forte : temas).slice(0, 3);
     const jaNoAssunto = w => temasFinais.some(t => temAlgum(w, TEMAS[t.id].chaves));
     // com legenda, as palavras mais faladas valem sozinhas (judeu, judaísmo, israel), mesmo que já sejam de um assunto
-    const fala = transcricao ? palavrasDaFala(transcricao, [...nomesConv, ...nomesCit]) : [];
+    const fala = falaLimpa ? palavrasDaFala(falaLimpa, [...nomesConv, ...nomesCit]) : [];
     const doTitulo = palavrasDoTitulo(titulo, [...nomesConv, ...nomesCit]).filter(w => !jaNoAssunto(w));
     // palavras que aparecem no título E na fala vêm primeiro; depois as mais faladas; depois as do título
     const ambos = doTitulo.filter(w => fala.some(f => f.startsWith(w.slice(0, 5))));
     // com legenda: só palavras FALADAS (as do título que ninguém fala, tipo "conflitos", "poderia", ficam de fora)
     const palavras = transcricao && fala.length ? [...new Set([...fala.slice(0, 4), ...ambos])].slice(0, 4) : [...new Set([...ambos, ...fala.slice(0, 3), ...doTitulo])].slice(0, 4);
-    return { citados, convidados: convidados.slice(0, 4), temas: temasFinais, palavras, fala, livros: segs ? livrosCitados(semPropaganda(segs)) : [], assuntos: segs ? assuntosDaFala(segs) : [], falaTexto: transcricao || '', segsFala: segs ? semPropaganda(segs) : [] };
+    return { citados, convidados: convidados.slice(0, 4), temas: temasFinais, palavras, fala, livros: segs ? livrosCitados(semPropaganda(segs)) : [], assuntos: segs ? assuntosDaFala(segs) : [], falaTexto: falaLimpa, segsFala: segsLimpos };
   }
 
   // Transcrição de ARQUIVO (Premiere, programa de transcrição, etc.): .srt, .vtt ou .txt.
@@ -660,7 +687,8 @@
   function lerArquivoTranscricao0(texto) {
     let bruto = String(texto || '').replace(/\r/g, '');
     // pedido pronto pro ChatGPT (programa de transcrição): pula as instruções e fica só com a TRANSCRIÇÃO
-    const cab = /^\s*TRANSCRI[ÇC][ÃA]O\b.*$/im.exec(bruto);
+    // (só a linha "TRANSCRIÇÃO" em maiúsculas, sozinha; antes qualquer linha começando com "transcrição" cortava o texto)
+    const cab = /^\s*TRANSCRI[ÇC][ÃA]O\s*:?\s*$/m.exec(bruto);
     if (cab) bruto = bruto.slice(cab.index + cab[0].length);
     // "[1:02] fala…" (minutagem real entre colchetes)
     const comColchete = [...bruto.matchAll(/^\s*\[(\d{1,2}(?::\d{2}){1,2})\]\s*(.+)$/gm)];
@@ -768,12 +796,7 @@
   function frequencia(texto, termos) {
     const t = ' ' + norm(texto) + ' ';
     let n = 0;
-    for (const termo of termos) {
-      const pref = termo.endsWith('*'), p = norm(pref ? termo.slice(0, -1) : termo);
-      if (!p) continue;
-      const re = new RegExp(' ' + p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + (pref ? '' : ' '), 'g');
-      n += (t.match(re) || []).length;
-    }
+    for (const termo of termos) { const re = reTermo(termo); if (re) n += (t.match(re) || []).length; }
     return n;
   }
 
@@ -828,7 +851,7 @@
   }
   // LIVROS CITADOS na fala: o que vem depois de "o livro", "livro chamado", "o livro do professor Fulano"… até a pontuação.
   // (o fim "(?=\s|$)" no lugar de \b é de propósito: \b não funciona depois de letra com acento, e "é escrava" passava)
-  const INICIO_RUIM = /^(que|e|é|foi|um|uma|isso|esse|essa|dele|dela|meu|minha|seu|sua|novo|nova|inteiro|todo|toda|aqui|ali|lá|né|tá|pra|para|de|do|da|dos|das|no|na|ele|ela|eu|você|vc|aí|então|mas|só|também|tem|teve|era|está)(?=\s|$)/i;
+  const INICIO_RUIM = /^(que|e|é|foi|um|uma|isso|esse|essa|dele|dela|meu|minha|seu|sua|novo|nova|inteiro|todo|toda|aqui|ali|lá|né|tá|pra|para|de|do|da|dos|das|no|na|em|nos|nas|ele|ela|eu|você|vc|aí|então|mas|só|também|tem|teve|era|está)(?=\s|$)/i;
   const AUTOR_ANTES = /^(?:d[oae]s?\s+)(?:(?:professor|professora|prof|economista|autor|autora|escritor|escritora|filósofo|filosofo|historiador|historiadora|jornalista|doutor|doutora|dr|dra)\.?\s+)?((?:[A-ZÁÉÍÓÚÂÊÔÃÕ][\wÀ-ú'’-]+)(?:\s+(?:d[aeo]s?\s+)?[A-ZÁÉÍÓÚÂÊÔÃÕ][\wÀ-ú'’-]+){0,3})/;
   // nome de autor pela raiz, para aguentar erro da transcrição ("Fiore" acha "Fiori", "Arrigo" acha "Arrighi")
   const raizNome = w => (w.length >= 5 ? w.slice(0, Math.max(4, Math.min(5, w.length - 1))) + '*' : w);
@@ -865,7 +888,7 @@
         let t = resto.split(/\s+(?:e|que|mas|porque|aí|então|né|tá|foi|é|era|onde|quando|pra|para|ele|ela)\s+/i)[0].split(/\s+/).slice(0, 6).join(' ');
         if (INICIO_RUIM.test(t)) continue;
         const fortes = palavrasFortes(t).filter(w => !VAZIAS.has(w) && !FALA_VAZIAS.has(w));
-        if (!fortes.length) continue;
+        if (!fortes.length || fortes.every(w => /^\d+$/.test(w))) continue; // "livro em 1896": só número não é título
         const k = norm(t);
         if (k.length < 4 || vistos.has(k)) continue;
         // título: as 2 primeiras palavras fortes precisam estar no nome do produto
@@ -952,7 +975,8 @@
   // nome de uma palavra só ("Rubão") tem muito xará: o produto precisa ter também palavra do assunto
   const umaPalavra = c => !c.extra && c.desconhecido && norm(c.nome.replace(/\(.*\)/, '')).split(' ').length === 1;
 
-  const GENERICAS = new Set('estado estados governo governos pais paises sistema mercado politica politicas sociedade economia populacao regra regras lei leis empresa empresas pessoa pessoas mundo publico publica segundos minuto minutos dias'.split(' '));
+  const GENERICAS = new Set(('estado estados governo governos pais paises sistema mercado politica politicas politico politicos sociedade economia populacao regra regras lei leis empresa empresas pessoa pessoas mundo publico publica segundos minuto minutos dias ' +
+    'brasil brasileiro brasileira brasileiros natal supremo republica congresso senado camara deus igreja flow podcast igor monark').split(' '));
   function planoDeBuscas(det, coringas) {
     const fila = [];
     // o que a pessoa digitou em "Assunto do corte" vem antes de tudo
@@ -965,7 +989,8 @@
     }
     // produtos que vocês já aprovaram neste episódio / convidado / assunto
     for (const a of det.aprovados || []) {
-      const busca = a.nome.split(/[|:(\-–]/)[0].trim().slice(0, 60);
+      // nome sem "Livro -"/"Livro:" na frente, cortado só em " - ", ": ", "|" ou "(" ("Casa-Grande" não vira "Casa")
+      const busca = String(a.nome || '').replace(/^\s*livro\s*[-–:]?\s*/i, '').split(/\s[-–]\s|:\s|\||\(/)[0].trim().slice(0, 60);
       const fortes = palavrasFortes(busca).slice(0, 3);
       if (!fortes.length) continue;
       fila.push({ busca, exige: fortes.map(w => [w]), recusa: [], origem: 'aprovado', rotulo: 'aprovado antes', chaves: fortes });
@@ -984,7 +1009,8 @@
     // ASSUNTOS DA FALA: o que o corte mais repete, cada um com o momento em que é falado
     for (const a of det.assuntos || []) {
       for (const [b, exige, recusa] of a.buscas.slice(0, a.n >= 10 ? 2 : 1)) {
-        fila.push({ busca: b, exige: semLivro(exige), recusa: [...(recusa || []), ...(ehBuscaDeLivro(b) || exige.some(g => g.includes('livro')) ? RECUSA_LIVRO : [])], origem: 'fala', rotulo: 'assunto da fala', chaves: a.chaves, tempo: a.tempo });
+        // expressão solta (sem dicionário) continua exigindo "livro" no nome do produto ("hello kitty" virava mochila)
+        fila.push({ busca: b, exige: a.expressao ? exige : semLivro(exige), recusa: [...(recusa || []), ...(ehBuscaDeLivro(b) || exige.some(g => g.includes('livro')) ? RECUSA_LIVRO : [])], origem: 'fala', rotulo: 'assunto da fala', chaves: a.chaves, tempo: a.tempo });
       }
     }
     // palavras mais faladas no corte: busca direta ("livro judeu", "judaísmo"…), logo depois dos assuntos
@@ -995,9 +1021,9 @@
       // palavra sozinha só vira busca se for NOME PRÓPRIO (Fachin, Moraes); palavra comum ("conduta", "ministro")
       // trazia "Kit de conduíte", brinco de aço e livro de UTI (Erik 02/12). E vale a palavra INTEIRA, sem raiz solta.
       for (const w of (det.fala || []).filter(w => !emExpressao(w) && !GENERICAS.has(w) && ehNomeProprio(w, det.segsFala)).slice(0, 3)) {
+        // só a busca "livro <nome>" (a busca solta pelo nome trazia "Camisa Seleção Brasil", "Árvore de Natal")
         const ex = [[w, w + 's']];
         fila.push({ busca: 'livro ' + w, exige: ex, recusa: RECUSA_LIVRO, origem: 'fala', rotulo: 'palavra mais falada', chaves: [w], tempo: momentoNaFala(det.segsFala || [], [w]) });
-        fila.push({ busca: w, exige: ex, recusa: ['adesivo', 'capinha', 'case', 'pelicula'], origem: 'fala', rotulo: 'palavra mais falada', chaves: [w], tempo: momentoNaFala(det.segsFala || [], [w]) });
       }
     }
     const chavesAssunto = det.temas.flatMap(t => TEMAS[t.id].chaves);
@@ -1070,21 +1096,34 @@
   function chaveProduto(nome) {
     return palavrasFortes(nome).filter(w => !SEM_PESO.includes(w) && !/^\d+$/.test(w));
   }
+  // Revisão 02/12: "O Capital - Livro 1" × "O Capital no Século XXI" eram tidos como o mesmo; "Hábitos Atômicos" de
+  // duas lojas não. Agora: nome de 1 palavra só repete se for igual; com 2+, repete se as 2 primeiras batem ou se
+  // 75% das palavras do menor estão no outro.
   function repetido(a, b) {
     const x = chaveProduto(a), y = chaveProduto(b);
-    const k = Math.min(3, x.length, y.length);
-    if (!k) return norm(a) === norm(b);
-    return x.slice(0, k).join(' ') === y.slice(0, k).join(' ');
+    if (!x.length || !y.length) return norm(a) === norm(b);
+    if (x.length === 1 || y.length === 1) return x.join(' ') === y.join(' ');
+    if (x.slice(0, 2).join(' ') === y.slice(0, 2).join(' ')) return true;
+    const sy = new Set(y), comum = x.filter(w => sy.has(w)).length;
+    return comum / Math.min(x.length, y.length) >= 0.75;
   }
   // "Aprovado antes" só volta se tiver ligação com ESTE corte: alguma palavra do produto é falada
   // (ou está no título). Sem isso, um jogo aprovado num corte de economia voltava em todos os outros.
   // Sem transcrição, só vale o que foi aprovado no MESMO episódio.
+  // Revisão 02/12: 1 palavra em comum (ou começo de 5 letras) era pouco — "Jogo Mortal Kombat 1 PS5 Mídia Física"
+  // voltava em 21 de 42 cortes (por "jogo", "física"). Agora: 2 palavras MARCANTES do produto, inteiras (ou plural),
+  // faladas no corte SEM a propaganda; produto com 1 palavra marcante só volta se ela for falada 2 vezes ou mais.
+  const PALAVRAS_DE_LOJA = new Set(('jogo jogos midia fisica digital livro livros edicao volume vol kit capa dura brochura box original novo nova ' +
+    'unidade unidades pecas peca tamanho cor preto preta branco branca azul vermelho controle produto oficial versao completo completa').split(' '));
   function aprovadosQueValem(lista, textoCorte, temFala) {
     const texto = ' ' + norm(textoCorte) + ' ';
+    const vezes = w => (texto.match(new RegExp(' ' + w + 's? ', 'g')) || []).length;
     return (lista || []).filter(a => {
       const ws = [...new Set([...palavrasFortes(a.nome || ''), ...palavrasFortes(a.busca || '')])]
-        .filter(w => w.length >= 4 && !VAZIAS.has(w) && !FALA_VAZIAS.has(w) && !SEM_PESO.includes(w) && !/^\d+$/.test(w));
-      if (ws.some(w => texto.includes(' ' + w + ' ') || (w.length >= 6 && texto.includes(' ' + w.slice(0, w.length - 1))))) return true;
+        .filter(w => w.length >= 4 && !VAZIAS.has(w) && !FALA_VAZIAS.has(w) && !SEM_PESO.includes(w) && !PALAVRAS_DE_LOJA.has(w) && !/\d/.test(w));
+      const faladas = ws.filter(w => vezes(w) > 0);
+      if (faladas.length >= 2) return true;
+      if (ws.length === 1 && faladas.length === 1 && vezes(faladas[0]) >= 2) return true;
       return !temFala && String(a.chave || '').startsWith('ep:');
     });
   }
@@ -1177,6 +1216,36 @@
     }
     return ordem.map((o, i) => ({ indice: i, linha: o.linha, inicio: inicios[i], fim: Math.min(inicios[i] + TEMPO_MAX, i + 1 < n ? inicios[i + 1] : fim, fim) }));
   }
+  // Vídeo curto com produtos demais: põe tempo só nos que cabem (16 s cada, no mínimo), na ordem em que são
+  // falados; os outros ficam marcados, mas sem tempo (antes dava erro depois de já ter marcado tudo).
+  function planoQueCabe(duracao, prefs) {
+    if (!Number.isFinite(duracao)) throw Error('Duração do vídeo não encontrada.');
+    const cabem = Math.max(0, Math.floor((Math.floor(duracao) - 1 - 30) / TEMPO_MIN));
+    if (!cabem) return [];
+    if (prefs.length <= cabem) return planoPorFala(duracao, prefs);
+    const ordem = prefs.map((t, linha) => ({ t: Number.isFinite(t) ? t : Infinity, linha })).sort((a, b) => a.t - b.t).slice(0, cabem);
+    return planoPorFala(duracao, ordem.map(o => prefs[o.linha])).map(p => ({ ...p, linha: ordem[p.linha].linha }));
+  }
+  // Vídeo que JÁ tinha produtos com tempo: os novos entram nos espaços livres (colados, a partir de 0:30),
+  // sem passar por cima dos trechos que já existem. prefs = momento falado de cada produto novo.
+  function planoNosLivres(duracao, prefs, ocupados) {
+    if (!Number.isFinite(duracao)) throw Error('Duração do vídeo não encontrada.');
+    const fim = Math.floor(duracao) - 1;
+    const oc = ocupados.filter(o => o && Number.isFinite(o.inicio) && Number.isFinite(o.fim)).sort((a, b) => a.inicio - b.inicio);
+    const livres = []; let cur = 30;
+    for (const o of oc) { if (o.inicio - cur >= TEMPO_MIN) livres.push({ ini: cur, fim: o.inicio }); cur = Math.max(cur, o.fim); }
+    if (fim - cur >= TEMPO_MIN) livres.push({ ini: cur, fim });
+    const ordem = prefs.map((t, linha) => ({ t: Number.isFinite(t) ? t : Infinity, linha })).sort((a, b) => a.t - b.t);
+    const out = []; let k = 0;
+    for (const o of ordem) {
+      while (k < livres.length && livres[k].fim - livres[k].ini < TEMPO_MIN) k++;
+      if (k >= livres.length) break;
+      const ini = Math.round(livres[k].ini), f = Math.min(ini + TEMPO_MAX, livres[k].fim);
+      out.push({ indice: out.length, linha: o.linha, inicio: ini, fim: f });
+      livres[k].ini = f;
+    }
+    return out;
+  }
   function cobertura(plano, duracao) {
     const coberto = plano.reduce((t, p) => t + (p.fim - p.inicio), 0);
     return { coberto, total: Math.max(0, Math.floor(duracao) - 1 - 30), faltaProdutos: Math.max(0, produtosParaCobrir(duracao) - plano.length) };
@@ -1185,7 +1254,7 @@
   const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { ehNomeProprio, pastaDoEndereco, itensDaListagem, urlDoEndereco, versaoMaior, aprovadosQueValem, acharTranscricaoNaPasta, conferirDuracao, pedidoChatGPT, lerRespostaChatGPT, lerArquivoTranscricao, nomesNoCorte, planoPorFala, assuntosDaFala, expressoesDaFala, semPropaganda, MAPA_FALA, livrosCitados, momentoNaFala, atribuirTrechos, palavrasDaFala, frequencia, palavrasDoTitulo, produtosParaCobrir, cobertura, ehPessoa, repetido, CITADOS, CORINGAS_PADRAO, norm, tem, detectar, planoDeBuscas, aceita, escolher, planoDeTempos, linkEpisodio, nomeDoEpisodio, nomesDoEpisodio, titulo1, limparDescricao, lerExtras, CONVIDADOS, TEMAS, INDISPONIVEL };
+    module.exports = { planoQueCabe, planoNosLivres, ehNomeProprio,pastaDoEndereco, itensDaListagem, urlDoEndereco, versaoMaior, aprovadosQueValem, acharTranscricaoNaPasta, conferirDuracao, pedidoChatGPT, lerRespostaChatGPT, lerArquivoTranscricao, nomesNoCorte, planoPorFala, assuntosDaFala, expressoesDaFala, semPropaganda, MAPA_FALA, livrosCitados, momentoNaFala, atribuirTrechos, palavrasDaFala, frequencia, palavrasDoTitulo, produtosParaCobrir, cobertura, ehPessoa, repetido, CITADOS, CORINGAS_PADRAO, norm, tem, detectar, planoDeBuscas, aceita, escolher, planoDeTempos, linkEpisodio, nomeDoEpisodio, nomesDoEpisodio, titulo1, limparDescricao, lerExtras, CONVIDADOS, TEMAS, INDISPONIVEL };
     return;
   }
 
@@ -1428,6 +1497,8 @@
       await espera(100);
       const agora = contagemMarcados(painel);
       if (antes !== null && agora === antes + 1) return true;
+      // contador ilegível: confere pela própria linha do produto (virou "marcado")
+      if (antes === null) { const l = linhasDeProduto(painel).find(x => x.nome === linha.nome); if (l && l.marcado) return true; }
     }
     return false;
   }
@@ -1443,8 +1514,7 @@
         GM_setValue('pf-ir-legenda', ''); GM_setValue('pf-continuar', id);
         try { document.querySelectorAll('ytve-captions-editor-modal, tp-yt-paper-dialog').forEach(d => d.style && (d.style.display = 'none')); } catch {}
         await espera(800);
-        location.href = '/video/' + id + '/edit';
-        await espera(60000); // a página troca antes disso
+        await irPara('/video/' + id + '/edit');
       };
       registrar('Página de Idiomas: lendo a legenda do corte (não salvo nada)…');
       try {
@@ -1453,6 +1523,7 @@
         status('Legenda guardada (' + r.segs.length + ' frases). Voltando para Detalhes…');
         return await voltar();
       } catch (e) {
+        if (e.naoTrocou) throw e; // a legenda foi lida; só a volta para Detalhes que não aconteceu
         if (parar) { GM_setValue('pf-ir-legenda', ''); throw Error('Parado por você.'); }
         if (e.gerando) {
           // YouTube ainda gerando: pergunta uma vez se espera; depois tenta de novo a cada 30 s recarregando a página
@@ -1462,8 +1533,7 @@
           if (GM_getValue('pf-ir-legenda-espera', '') !== '1') { GM_setValue('pf-ir-legenda-espera', '1'); GM_setValue('pf-ir-legenda', id); GM_setValue('pf-ir-legenda-t0', t0); }
           if (esperar && Date.now() - t0 < 15 * 60000) {
             for (let i = 30; i > 0; i -= 5) { if (parar) { GM_setValue('pf-ir-legenda', ''); throw Error('Parado por você.'); } status('Esperando a legenda do YouTube… nova tentativa em ' + i + ' s (' + mmss((Date.now() - t0) / 1000) + ' esperando)'); await espera(5000); }
-            location.reload();
-            await espera(60000);
+            await irPara(null); // recarrega
             return;
           }
           e.message = esperar ? 'a legenda não ficou pronta em 15 minutos' : 'o YouTube ainda estava gerando a legenda';
@@ -1494,7 +1564,9 @@
     if (!transcricaoArquivo) { try { await carregarDaPasta(false); } catch (e) { erroLeitura = e; registrar('Pasta das transcrições: ' + e.message); } }
     // Tem pasta escolhida mas a transcrição deste vídeo não está lá: NÃO vai sozinho para a legenda do YouTube
     // (sair da página faz perder a pasta). Avisa, continua procurando a cada minuto e deixa você escolher.
-    if (!transcricaoArquivo && idVideo && GM_getValue('pf-forcar-legenda', '') !== idVideo && !GM_getValue('legenda:' + idVideo, '')) {
+    // (se a legenda do YouTube já falhou para este vídeo, não para de novo aqui: segue e mostra o motivo)
+    let legendaJaFalhou = false; try { const x = JSON.parse(GM_getValue('pf-legenda-falhou', '') || 'null'); legendaJaFalhou = !!(x && x.id === idVideo); } catch {}
+    if (!transcricaoArquivo && idVideo && !legendaJaFalhou && GM_getValue('pf-forcar-legenda', '') !== idVideo && !GM_getValue('legenda:' + idVideo, '')) {
       const hp = await lerPasta().catch(() => null);
       if (hp) {
         const base = nomeArquivoDoVideo();
@@ -1550,8 +1622,7 @@
         GM_setValue('pf-ir-legenda', idVideo); GM_setValue('pf-ir-legenda-t0', Date.now()); GM_setValue('pf-ir-legenda-espera', '');
         status('Indo ler a legenda na página de Idiomas… volto sozinho para Detalhes.');
         await espera(600);
-        location.href = '/video/' + idVideo + '/translations';
-        await espera(60000); // a página troca antes disso
+        await irPara('/video/' + idVideo + '/translations');
         return;
       }
     } else { motivoLegenda = 'não achei o código do vídeo'; registrar('Não achei o código do vídeo para ler a legenda.'); }
@@ -1579,7 +1650,7 @@
     det.semente = [...(idVideo || titulo)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
     previa.chaves = chavesDeAprendizado(det, idEp || '');
     const aprovadosTodos = lerAprovados(previa.chaves);
-    det.aprovados = aprovadosQueValem(aprovadosTodos, titulo + ' ' + (transcricao || ''), !!transcricao);
+    det.aprovados = aprovadosQueValem(aprovadosTodos, titulo + ' ' + (det.falaTexto || ''), !!transcricao);
     if (aprovadosTodos.length > det.aprovados.length) registrar('Aprovados antes que não têm nada a ver com este corte (ficaram de fora): ' + aprovadosTodos.filter(a => !det.aprovados.includes(a)).map(a => a.nome.slice(0, 40)).join('; '));
     if (det.aprovados.length) registrar('Aprovados antes (episódio/convidado/assunto): ' + det.aprovados.map(a => a.nome.slice(0, 40)).join('; '));
     if (det.assuntos && det.assuntos.length) registrar('Assuntos da fala: ' + det.assuntos.map(a => palavrasFortes(a.buscas[0][0]).slice(0, 3).join(' ') + (Number.isFinite(a.tempo) ? ' (' + mmss(a.tempo) + ')' : '')).join('; '));
@@ -1600,6 +1671,11 @@
       alvo = Math.min(cfg.maximo, Math.max(cfg.minimo, produtosParaCobrir(duracaoVideo)));
       registrar('Vídeo de ' + mmss(duracaoVideo) + ': para cobrir tudo precisa de ' + produtosParaCobrir(duracaoVideo) + ' produto(s); vou buscar ' + alvo + '.');
     }
+    // vídeo curto: não sugere mais produtos do que cabem com tempo (cada tempo precisa de pelo menos 16 s depois de 0:30)
+    if (Number.isFinite(duracaoVideo)) {
+      const cabem = Math.max(1, Math.floor((Math.floor(duracaoVideo) - 1 - 30) / TEMPO_MIN));
+      if (alvo > cabem) { alvo = cabem; registrar('Vídeo curto: só cabem ' + cabem + ' produto(s) com tempo.'); }
+    }
     const faltam = Math.max(0, alvo - jaTem);
 
     const achados = []; const resumoBuscas = []; const pulados = [];
@@ -1618,7 +1694,7 @@
     // PRÉVIA: mostra as sugestões (as primeiras já marcadas) e espera você escolher
     const candidatos = escolher(achados, faltam + 6, recentes);
     for (const c of candidatos) if (!Number.isFinite(c.tempo)) c.tempo = momentoNaFala(segs, c.chaves);
-    Object.assign(previa, { achados, pulados, duracao: duracaoVideo, faltam, jaTem, recentes, segs });
+    Object.assign(previa, { achados, pulados, duracao: duracaoVideo, faltam, jaTem, recentes, segs, idVideo: chaveDoVideo() });
     ultimosCandidatos = candidatos;
     etapa = 'previa';
     registrar('PRÉVIA: ' + candidatos.length + ' sugestão(ões). Escolha quais marcar.');
@@ -1626,22 +1702,30 @@
   }
 
   async function etapaMarcar(escolhidos, jaTem) {
+    // a prévia é de UM vídeo: se você abriu outro no Studio (sem recarregar), não marca os produtos dele no vídeo novo
+    conferirMesmoVideo();
     const painel = await abrirSeletor();
     await espera(600);
     registrar('Marcando ' + escolhidos.length + ' produto(s)…');
     const marcados = [];
+    previa.marcadosAgora = marcados; // se der erro no meio, a prévia volta sem os que já foram marcados
     // agrupa por busca para buscar cada termo uma vez só
     const porBusca = new Map();
     for (const p of escolhidos) { if (!porBusca.has(p.busca)) porBusca.set(p.busca, []); porBusca.get(p.busca).push(p); }
+    let travou = false;
     for (const [busca, lista] of porBusca) {
       if (parar) throw Error('Parado por você.');
+      if (travou) break;
       const linhas = await buscar(painel, busca);
       for (const p of lista) {
-        const linha = linhas.find(l => l.nome === p.nome && !l.marcado && !l.indisponivel);
+        if (parar) throw Error('Parado por você.');
+        // lê a linha de NOVO logo antes do clique (o Studio redesenha a lista depois de cada marcação)
+        const achar = ls => ls.find(l => l.nome === p.nome && !l.marcado && !l.indisponivel);
+        const linha = achar(linhasDeProduto(painel)) || achar(linhas);
         if (!linha) { registrar('Sumiu da busca, pulei: ' + p.nome); continue; }
         const ok = await marcarUm(painel, linha);
         if (ok) { marcados.push(p); registrar('Marcado ' + (jaTem + marcados.length) + ': ' + p.nome); }
-        else { registrar('O Studio não confirmou a marcação de: ' + p.nome + ' (pode ter chegado ao limite).'); break; }
+        else { registrar('O Studio não confirmou a marcação de: ' + p.nome + ' (pode ter chegado ao limite). Parei de marcar.'); travou = true; break; }
       }
     }
     ultimosEscolhidos = marcados;
@@ -1688,7 +1772,8 @@
     const dur = durs.length ? Math.max(...durs) : 0;
     if (transcricaoArquivo && (!id || transcricaoArquivo.id === id)) return transcricaoArquivo.dados.segs.map(x => ({ ini: x.p * dur, texto: x.texto }));
     if (id) { try { const g = JSON.parse(GM_getValue('legenda:' + id, '') || 'null'); if (g && g.segs && g.segs.length) return g.segs.map(x => ({ ini: x.p * (dur || g.dur || 0), texto: x.texto })); } catch {} }
-    if (previa.segs && previa.segs.length) return previa.segs;
+    // a transcrição da última prévia só vale se for DESTE vídeo (antes ia o texto do vídeo anterior pro ChatGPT)
+    if (previa.segs && previa.segs.length && (!previa.idVideo || previa.idVideo === chaveDoVideo())) return previa.segs;
     return null;
   }
   async function copiarPedidoGPT() {
@@ -1730,7 +1815,7 @@
       const primeiro = r.aceitos.find(a => !candidatos.some(c => repetido(c.nome, a.nome)));
       if (primeiro) candidatos.push(primeiro); else registrar('  nada na loja para: ' + it.busca);
     }
-    Object.assign(previa, { achados, pulados: [], duracao: duracaoVideo, faltam, jaTem, recentes: [], segs: segsDisponiveis() });
+    Object.assign(previa, { achados, pulados: [], duracao: duracaoVideo, faltam, jaTem, recentes: [], segs: segsDisponiveis(), idVideo: chaveDoVideo() });
     etapa = 'previa';
     registrar('PRÉVIA (ChatGPT): ' + candidatos.length + ' produto(s) achados na loja.');
     status(candidatos.length ? 'Sugestões do ChatGPT encontradas no Studio. Escolha e clique em Marcar.' : 'Nenhum produto do ChatGPT foi achado nas lojas do Studio.');
@@ -1776,12 +1861,25 @@
       const p = ultimosEscolhidos.find(x => chaveNome(x.nome) && (chaveNome(n).startsWith(chaveNome(x.nome)) || chaveNome(x.nome).startsWith(chaveNome(n))));
       return p && Number.isFinite(p.tempo) ? p.tempo : null;
     });
-    const plano = planoPorFala(duracao, prefs);
+    const novas = linhas.map((l, i) => (l.marcado ? -1 : i)).filter(i => i >= 0);
+    const ocupados = linhas.filter(l => l.marcado).map(l => l.intervalo);
+    let plano, cobrem;
+    if (ocupados.length && ocupados.every(Boolean)) {
+      // o vídeo já tinha produtos com tempo: os novos vão para os espaços livres, sem passar por cima deles
+      plano = planoNosLivres(duracao, novas.map(i => prefs[i]), ocupados).map(p => ({ ...p, linha: novas[p.linha] }));
+      cobrem = [...plano, ...ocupados];
+      registrar(ocupados.length + ' produto(s) já tinham tempo (' + ocupados.map(o => mmss(o.inicio) + '–' + mmss(o.fim)).join(', ') + '): os novos entram nos espaços livres.');
+    } else {
+      plano = planoQueCabe(duracao, prefs).filter(p => !linhas[p.linha].marcado);
+      cobrem = plano;
+    }
+    const semTempo = novas.filter(i => !plano.some(p => p.linha === i));
+    if (semTempo.length) registrar('Atenção: não coube tempo para ' + semTempo.length + ' produto(s) neste vídeo (cada tempo precisa de pelo menos ' + TEMPO_MIN + ' s): ' + semTempo.map(i => (nomes[i] || '?').slice(0, 40)).join('; ') + '. Eles ficam marcados, mas sem tempo.');
     const comMomento = prefs.filter(Number.isFinite).length;
-    registrar(comMomento ? comMomento + ' produto(s) começam no segundo em que são falados; os outros tapam os buracos que sobram.' : 'Nenhum produto tem momento na fala: os tempos ficam espalhados pelo vídeo.');
-    const jaTinham = linhas.filter(l => l.marcado).length;
-    registrar('Duração ' + mmss(duracao) + ' — ' + linhas.length + ' tempos planejados' + (jaTinham ? ' (' + jaTinham + ' já tinham tempo, vou pular)' : '') + '.');
-    const cob = cobertura(plano, duracao);
+    registrar(comMomento ? comMomento + ' produto(s) seguem a ordem em que são falados.' : 'Nenhum produto tem momento na fala: ficam na ordem da lista.');
+    const jaTinham = linhas.length - novas.length;
+    registrar('Duração ' + mmss(duracao) + ' — ' + plano.length + ' tempo(s) para pôr' + (jaTinham ? ' (' + jaTinham + ' já tinham tempo, vou pular)' : '') + '.');
+    const cob = cobertura(cobrem, duracao);
     ultimaCobertura = cob;
     registrar(cob.faltaProdutos ? 'Atenção: ' + linhas.length + ' produtos cobrem ' + mmss(cob.coberto) + ' de ' + mmss(cob.total) + '. Para não sobrar buraco, faltam ' + cob.faltaProdutos + ' produto(s).' : 'Os tempos cobrem o vídeo todo, sem buraco.');
 
@@ -1794,20 +1892,33 @@
       let linha = acharLinha(lk);
       if (!linha) throw Error('Não achei mais a linha do produto ' + (lk + 1) + ' (' + (nomes[lk] || '?') + ').');
       if (linha.marcado) { registrar('Já tinha tempo, pulei: ' + linha.nome.slice(0, 60)); continue; }
-      const valor = Math.floor(passo.inicio / 60) + ':' + String(passo.inicio % 60).padStart(2, '0') + ':00';
+      const ini = Math.round(passo.inicio);
+      // vídeo de 1 hora ou mais: h:mm:ss:quadro (antes ia "75:00:00" e o cursor não andava)
+      const valor = ini >= 3600
+        ? Math.floor(ini / 3600) + ':' + String(Math.floor(ini % 3600 / 60)).padStart(2, '0') + ':' + String(ini % 60).padStart(2, '0') + ':00'
+        : Math.floor(ini / 60) + ':' + String(ini % 60).padStart(2, '0') + ':00';
       cursor.focus();
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(cursor, valor);
       cursor.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
       for (const tipo of ['keydown', 'keyup']) cursor.dispatchEvent(new KeyboardEvent(tipo, { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true }));
       cursor.dispatchEvent(new Event('change', { bubbles: true })); cursor.blur();
-      let posicionou = false;
+      // confere se o cursor chegou: pelo texto da agulha (m:ss:quadro ou h:mm:ss:quadro); sem agulha, pelo vídeo do editor
+      const ondeEsta = () => {
+        const m = /^(?:(\d+):)?(\d+):([0-5]\d):(\d+)$/.exec((cabeca?.textContent || '').trim());
+        if (m) return Number(m[1] || 0) * 3600 + Number(m[2]) * 60 + Number(m[3]);
+        const v = todos('video', painel).find(x => x.duration > 0 && Number.isFinite(x.currentTime));
+        return v ? v.currentTime : null;
+      };
+      let posicionou = false, semComoConferir = true;
       for (let i = 0; i < 30; i++) {
         await espera(100);
-        const m = /^(\d+):([0-5]\d):(\d+)$/.exec((cabeca?.textContent || '').trim());
-        if (m && Number(m[1]) * 60 + Number(m[2]) === passo.inicio) { posicionou = true; break; }
-        if (!cabeca) { posicionou = true; break; }
+        const pos = ondeEsta();
+        if (pos === null) continue;
+        semComoConferir = false;
+        if (Math.abs(pos - ini) < 1) { posicionou = true; break; }
       }
-      if (!posicionou) throw Error('O Studio não moveu o cursor para ' + mmss(passo.inicio) + '. Nenhum tempo foi colocado nesse ponto.');
+      if (semComoConferir) { posicionou = true; registrar('Aviso: não consegui conferir onde o cursor parou (' + mmss(ini) + '). Confira esse tempo na Parada 2.'); }
+      if (!posicionou) throw Error('O Studio não moveu o cursor para ' + mmss(ini) + '. Nenhum tempo foi colocado nesse ponto.');
       linha = acharLinha(lk);
       if (!linha || linha.marcado) throw Error('A linha do produto ' + (lk + 1) + ' mudou durante a operação.');
       const intervalosNaTela = () => raizes(painel).map(r => (r.textContent || '')).join(' ').match(/\d+:\d{2}(?::\d{2})?\s*[-–]\s*\d+:\d{2}/g)?.length || 0;
@@ -1824,7 +1935,7 @@
       }
       if (!feito) { naoConfirmados.push(linha.nome); registrar('Atenção: o Studio não confirmou o tempo de "' + linha.nome.slice(0, 60) + '". Não repeti o clique; confira esse na Parada 2.'); continue; }
       const iv = feito.intervalo;
-      registrar('Tempo ' + (k + 1) + ': ' + (iv ? mmss(iv.inicio) + '–' + mmss(iv.fim) : 'a partir de ' + mmss(passo.inicio)) + ' — ' + linha.nome.slice(0, 60) + (Number.isFinite(prefs[lk]) ? ' (falado em ' + mmss(prefs[lk]) + ')' : ''));
+      registrar('Tempo ' + (k + 1) + ': ' + (iv ? mmss(iv.inicio) + '–' + mmss(iv.fim) : 'a partir de ' + mmss(ini)) + ' — '+ linha.nome.slice(0, 60) + (Number.isFinite(prefs[lk]) ? ' (falado em ' + mmss(prefs[lk]) + ')' : ''));
     }
     etapa = 'conferir-tempos';
     if (naoConfirmados.length) registrar('Confira com atenção (o Studio não confirmou): ' + naoConfirmados.map(n => n.slice(0, 40)).join('; '));
@@ -2048,7 +2159,12 @@
   // Sem janela de pasta e sem "Enviar arquivos": o Tampermonkey lê o disco pelo endereço (precisa da chave
   // "Permitir acesso aos URLs de arquivo" ligada no Tampermonkey). Lê a LISTA de nomes da pasta e das subpastas
   // e abre só o arquivo com o nome do vídeo. Cada colega cola o endereço da pasta dele.
-  function limparEndereco(c) { return String(c || '').trim().replace(/^["']+|["']+$/g, '').replace(/[\\/]+$/, ''); }
+  function limparEndereco(c) {
+    let s = String(c || '').trim().replace(/^["']+|["']+$/g, '');
+    // colou um endereço "file:///C:/..." (copiado do navegador): vira caminho normal do Windows
+    if (/^file:\/+/i.test(s)) { s = s.replace(/^file:\/+/i, ''); try { s = decodeURIComponent(s); } catch {} s = s.replace(/\//g, '\\'); }
+    return s.replace(/[\\/]+$/, '');
+  }
   function urlDoEndereco(caminho) {
     const c = limparEndereco(caminho).replace(/\\/g, '/');
     if (c.startsWith('//')) return 'file:' + c.split('/').map((p, i) => (i < 2 ? p : encodeURIComponent(p))).join('/'); // \\servidor\pasta
@@ -2083,7 +2199,11 @@
       kind: 'directory', name: limpo.split(/[\\/]/).pop() || limpo, endereco: limpo,
       async *entries() {
         const r = await lerArquivoLocal(limpo, true);
-        if (!r.ok) { const e = Error('não consegui ler a pasta "' + limpo + '" (' + (r.erro || 'código ' + r.status) + ')'); e.semAcesso = true; throw e; }
+        if (!r.ok) {
+          const e = Error('não consegui ler a pasta "' + limpo + '" (' + (r.erro || 'código ' + r.status) + ')');
+          e.semAcesso = /forbidden|refused|denied|proibid|not allowed/i.test(r.erro || ''); // só falta de permissão; pasta errada é outra coisa
+          throw e;
+        }
         for (const it of itensDaListagem(r.texto)) {
           const cam = limpo + '\\' + it.nome;
           if (it.pasta) yield [it.nome, pastaDoEndereco(cam)];
@@ -2138,13 +2258,13 @@
     const limpa = t => String(t || '').replace(/\s+/g, ' ').trim().replace(ROTULO_ARQUIVO, '').replace(/\.(mp4|mov|mkv|avi|webm|m4v)$/i, '').trim();
     // 1) o campo do Studio
     for (const sel of ['#original-filename', '.original-filename', '[id*="filename" i]', '[class*="filename" i]']) {
-      const es = todos(sel), e = umVisivel(es) || es[0];
+      const e = umVisivel(todos(sel)); // só o que está na tela (janela velha escondida mostrava o nome de outro vídeo)
       const t = e ? limpa(e.textContent) : '';
       if (t) return t;
     }
     // 2) pelo rótulo "Nome do arquivo": o valor vem logo depois dele
     for (const r of raizes()) for (const el of r.querySelectorAll('*')) {
-      if (el.children.length || !/^\s*(nome do arquivo|nome do ficheiro|file ?name)\s*:?\s*$/i.test(el.textContent || '')) continue;
+      if (el.children.length || !/^\s*(nome do arquivo|nome do ficheiro|file ?name)\s*:?\s*$/i.test(el.textContent || '') || !visivel(el)) continue;
       const prox = el.nextElementSibling || (el.parentElement && el.parentElement.nextElementSibling);
       const t = prox ? limpa(prox.textContent) : (el.parentElement ? limpa(el.parentElement.textContent) : '');
       if (t) return t;
@@ -2175,15 +2295,17 @@
         if (alvoN && n === alvoN) nota = 100;
         // começo igual vale ("… KOBORI" × "… KOBORI legendado"), mas cópia numerada não: "… KOBORI (2)" é OUTRO vídeo
         else if (alvoN && (n.startsWith(alvoN) || alvoN.startsWith(n)) && n.length > 5 && !/^\d+$/.test((n.length > alvoN.length ? n.slice(alvoN.length) : alvoN.slice(n.length)).trim())) nota = 85;
-        else if (tituloN && n === tituloN) nota = 80;
-        else {
+        else if (!alvoN && tituloN && n === tituloN) nota = 80;
+        // nome parecido (60% das palavras) só quando o Studio NÃO mostra o nome do arquivo:
+        // "KOBORI explica JUROS ALTOS…" pegava "KOBORI explica JUROS…" de outro corte
+        else if (!alvoN) {
           const pb = palavras(semExt); let comum = 0; for (const w of pb) if (pa.has(w)) comum++;
           const frac = pa.size ? comum / Math.max(pa.size, pb.size) : 0;
           if (frac >= 0.6) nota = 50 + Math.round(frac * 20);
         }
-        // cópia numerada ("… (2)") só casa com a mesma cópia: "BRASIL… (2)" nunca pega a transcrição de "BRASIL…"
-        const copia = s => (/ (\d+)$/.exec(s) || [])[1] || '';
-        if (alvoN && nota && nota < 100 && copia(n) !== copia(alvoN)) nota = 0;
+        // cópia numerada "(2)" só casa com a mesma cópia (olha o "(n)" de verdade no nome, não qualquer número no fim)
+        const copia = s => (/\((\d+)\)\s*$/.exec(String(s || '')) || [])[1] || '';
+        if (alvoN && nota && nota < 100 && copia(semExt) !== copia(base)) nota = 0;
         let comumTitulo = 0; for (const w of palavras(semExt)) if (pt.has(w)) comumTitulo++;
         const extra = (/\.srt$/i.test(nome) ? 3 : /\.vtt$/i.test(nome) ? 2 : 0) - (/prompt|youtube\.txt|metadados|descri/i.test(nome) ? 12 : 0);
         todosArq.push({ nome, item, nota, notaNome: nota, extra, comumTitulo, base: n });
@@ -2201,6 +2323,8 @@
         const conf = conferirDuracao(dados, durVideo);
         a.dur = conf; a.fala = dados && dados.ultimaFala;
         if (conf.ok === false) { a.nota = -1; continue; }
+        // nome que não é exatamente o do vídeo: a duração tem que BATER (não basta "não dá para saber")
+        if (a.notaNome < 100 && conf.ok !== true) { a.nota = -1; continue; }
         if (conf.ok === true && conf.exata) a.nota = Math.max(a.nota, 60) + 40 + Math.min(10, a.comumTitulo * 2);
         else if (conf.ok === true) a.nota = Math.max(a.nota, 45) + 20 + Math.min(10, a.comumTitulo * 2);
       }
@@ -2234,15 +2358,17 @@
     const h = await lerPasta();
     if (!h) { registrar('Pasta: nenhuma escolhida ainda' + (erroPasta ? ' (erro ao ler a guardada: ' + erroPasta + ')' : '') + '.'); if (avisar) status('Escolha antes a pasta das transcrições (botão Pasta).'); return false; }
     if (!(await permissaoPasta(h))) { registrar('Sem permissão para ler a pasta "' + h.name + '". Clique em Pasta e permita "Ver arquivos".'); if (avisar) status('O navegador não liberou a leitura da pasta "' + h.name + '". Clique em Pasta e, quando perguntar, clique em "Ver arquivos".'); return false; }
+    const idInicio = idDoVideo() || location.pathname; // trocou de vídeo no meio da procura? a transcrição não vale
     const base = nomeArquivoDoVideo();
     const titulo = await lerTitulo().catch(() => '');
     const durVideo = duracaoDoVideo();
     const r = await acharTranscricaoNaPasta(h, base, titulo, durVideo);
+    if ((idDoVideo() || location.pathname) !== idInicio) { registrar('Pasta: você trocou de vídeo durante a procura; ignorei o resultado.'); return false; }
     const tam = Number.isFinite(durVideo) ? ' (' + mmss(durVideo) + ')' : '';
     if (!r) { registrar('Pasta "' + h.name + '": não achei transcrição deste vídeo' + tam + (base ? ' — arquivo "' + base + '"' : '') + '.'); if (avisar) status('Não achei na pasta "' + h.name + '" a transcrição deste vídeo' + tam + '. Se ela ainda não ficou pronta, espere a fila de transcrição ou use Legenda YT.'); return false; }
     const dados = lerArquivoTranscricao(r.texto);
     if (!dados) { registrar('O arquivo "' + r.nome + '" não parece transcrição.'); return false; }
-    transcricaoArquivo = { id: idDoVideo() || location.pathname, nome: r.nome, dados, daPasta: true, durConferida: Number.isFinite(durVideo) };
+    transcricaoArquivo = { id: idInicio, nome: r.nome, dados, daPasta: true, durConferida: Number.isFinite(durVideo) };
     try { atualizarFonte(); } catch {}
     registrar('Transcrição achada na pasta "' + h.name + '": ' + r.nome + (r.peloTamanho ? ' (achada pela duração do vídeo' + tam + ')' : ''));
     if (avisar) status('Achei: ' + r.nome + ' (' + dados.segs.length + ' trechos' + (r.peloTamanho ? ', mesma duração do vídeo' : '') + '). Pode clicar em INICIAR.');
@@ -2255,6 +2381,11 @@
     const vids = todos('video').filter(v => Number.isFinite(v.duration) && v.duration > 0 && visivel(v));
     const tamanhos = [...new Set(vids.map(v => Math.round(v.duration)))];
     return tamanhos.length === 1 ? vids[0].duration : NaN;
+  }
+  // qual vídeo está aberto, só pelo endereço (não muda à toa enquanto a página carrega): serve para saber se você trocou de vídeo
+  function chaveDoVideo() {
+    const m = location.href.match(/\/video\/([A-Za-z0-9_-]{11})/) || location.href.match(/[?&]udvid=([A-Za-z0-9_-]{11})/);
+    return m ? m[1] : location.pathname;
   }
   function idDoVideo() {
     const m = location.href.match(/\/video\/([A-Za-z0-9_-]{11})/) || location.href.match(/[?&]udvid=([A-Za-z0-9_-]{11})/);
@@ -2780,6 +2911,20 @@
     const l = document.getElementById('pf-log'); if (l) { l.textContent = log.map(x => x.t + '  ' + x.msg).join('\n'); l.scrollTop = l.scrollHeight; }
   }
   function limparStatus() { const s = document.getElementById('pf-status'); if (s) s.textContent = ''; }
+  // troca de página. Se em 1 minuto não trocou (o navegador perguntou "Sair do site?" e você ficou),
+  // avisa e devolve o botão INICIAR em vez de ficar travado em "■ Parar".
+  async function irPara(url) {
+    if (url) location.href = url; else location.reload();
+    await espera(60000);
+    GM_setValue('pf-ir-legenda', ''); GM_setValue('pf-continuar', ''); GM_setValue('pf-ir-legenda-espera', '');
+    const e = Error('A página não trocou (o navegador pediu para confirmar a saída?). Clique em ▶ INICIAR de novo.');
+    e.naoTrocou = true;
+    throw e;
+  }
+  function conferirMesmoVideo() {
+    const atual = chaveDoVideo();
+    if (previa.idVideo && previa.idVideo !== atual) throw Error('Você abriu outro vídeo: esta prévia era do vídeo anterior. Clique em ▶ INICIAR de novo neste vídeo.');
+  }
   // ===== Notinhas verdes no fundo do vidro (Erik escolheu a 8, 01/12) =====
   // Sobem devagar atrás do conteúdo. Com o mouse em cima do painel, as que estão perto fogem um pouco ("espantar").
   // Só rodam com o painel aberto (painel fechado = display:none, não gasta nada). Desliga em ⚙ Ajustes.
@@ -2808,11 +2953,13 @@
     // espantar: enquanto o mouse está no painel, as notas a menos de 110 px fogem até 34 px, de leve
     let quadro = 0, dentro = false, mx = 0, my = 0, ultimo = 0;
     const calcula = () => {
-      for (const n of notas) {
-        const r = n.getBoundingClientRect(), dx = r.left + r.width / 2 - mx, dy = r.top + r.height / 2 - my, d = Math.hypot(dx, dy) || 1;
+      // lê a posição de todas primeiro e só depois mexe (ler e mexer intercalado obrigava o navegador a recalcular a tela 8 vezes por quadro)
+      const rs = notas.map(n => n.getBoundingClientRect());
+      notas.forEach((n, i) => {
+        const r = rs[i], dx = r.left + r.width / 2 - mx, dy = r.top + r.height / 2 - my, d = Math.hypot(dx, dy) || 1;
         const f = d < 110 ? (1 - d / 110) * 34 : 0;
         n.style.setProperty('--dx', (dx / d * f).toFixed(1) + 'px'); n.style.setProperty('--dy', (dy / d * f).toFixed(1) + 'px');
-      }
+      });
     };
     // mouse parado em cima: continua espantando as notas que vão subindo até ele
     const segue = () => { quadro = 0; if (!dentro) return; calcula(); quadro = requestAnimationFrame(segue); };
@@ -2882,7 +3029,10 @@
     const marcar = btn('', () => {
       const lista = caixas.filter(x => x.c.checked).map(x => x.p);
       if (!lista.length) { status('Escolha pelo menos um produto.'); return; }
-      rodar(() => etapaMarcar(lista, jaTem));
+      // guarda a prévia como está: se der erro no meio, ela volta (antes o erro apagava a lista e era preciso começar do zero)
+      previa.voltar = { candidatos: caixas.map(x => x.p), escolhidos: new Set(lista.map(p => p.nome)), faltam, jaTem };
+      previa.marcadosAgora = [];
+      rodar(() => etapaMarcar(lista, jaTem), { voltaPrevia: true });
     });
     // linha do tempo: onde cada escolhido vai cair
     const barra = el('div', { class: 'pf-tl' });
@@ -2897,7 +3047,7 @@
       if (!Number.isFinite(dur) || dur < 60) { aviso.textContent = ''; barra.style.display = 'none'; escala.style.display = 'none'; return; }
       barra.style.display = ''; escala.style.display = '';
       let plano = [];
-      try { if (sel.length) plano = planoPorFala(dur, sel.map(p => (Number.isFinite(p.tempo) ? p.tempo : null))); } catch { plano = []; }
+      try { if (sel.length) plano = planoQueCabe(dur, sel.map(p => (Number.isFinite(p.tempo) ? p.tempo : null))); } catch { plano = []; }
       plano.forEach((t, i) => {
         const seg = el('div', { class: 'pf-tl-seg', title: mmss(t.inicio) + '–' + mmss(t.fim) + ' · ' + sel[t.linha].nome });
         seg.style.left = (t.inicio / dur * 100) + '%'; seg.style.width = Math.max(0.6, (t.fim - t.inicio) / dur * 100 - 0.4) + '%';
@@ -2908,6 +3058,8 @@
       if (plano.length) primeiraLinha = false;
       for (const f of [0, 0.25, 0.5, 0.75, 1]) escala.append(el('span', {}, mmss(Math.round(dur * f))));
       const precisa = produtosParaCobrir(dur), tem = sel.length + jaTem;
+      const cabem = Math.max(0, Math.floor((Math.floor(dur) - 1 - 30) / TEMPO_MIN));
+      if (tem > cabem) { aviso.textContent = 'Vídeo curto: só cabem ' + cabem + ' produto(s) com tempo. Os outros ficam marcados, mas sem tempo.'; aviso.classList.remove('ok'); return; }
       aviso.textContent = tem >= precisa ? '✓ O vídeo todo fica coberto.' : 'Faltam ' + (precisa - tem) + ' produto(s) para cobrir o vídeo todo sem buraco.';
       aviso.classList.toggle('ok', tem >= precisa);
     };
@@ -3066,7 +3218,7 @@
     acoes(btn('Fechar / novo vídeo', () => { etapa = 'inicio'; cfg.dica = ''; const d = document.getElementById('pf-dica'); if (d) d.value = ''; acoesInicio(); status('Pronto para o próximo vídeo.'); }, 'sec'));
   }
 
-  async function rodar(fn) {
+  async function rodar(fn, opcoes = {}) {
     if (ocupado) return;
     ocupado = true; parar = false; acoesRodando();
     const pensar = on => { for (const id of ['pf-painel', 'pf-botao']) { const e = document.getElementById(id); if (e) e.classList.toggle('pensando', on); } };
@@ -3074,6 +3226,16 @@
     try { await fn(); }
     catch (e) {
       registrar('ERRO: ' + e.message, diagnostico());
+      // erro (ou ■ Parar) enquanto marcava pela prévia: a prévia volta, sem os que já foram marcados
+      const v = previa.voltar;
+      if (opcoes.voltaPrevia && etapa === 'previa' && v && v.candidatos.length && !/outro vídeo/i.test(e.message)) {
+        const feitos = new Set((previa.marcadosAgora || []).map(p => p.nome));
+        try {
+          mostrarSugestoes(v.candidatos.filter(p => !feitos.has(p.nome)), Math.max(0, v.faltam - feitos.size), v.jaTem + feitos.size, new Set([...v.escolhidos].filter(n => !feitos.has(n))));
+          document.getElementById('pf-conf').prepend(el('div', { class: 'pf-alerta' }, el('b', {}, 'Deu erro: '), e.message, feitos.size ? el('div', {}, feitos.size + ' produto(s) já foram marcados; eles saíram da lista.') : null, el('div', {}, 'A lista continua aqui: clique em ✓ Marcar para tentar de novo.')));
+          return;
+        } catch {}
+      }
       const box = document.getElementById('pf-conf');
       box.style.display = 'block';
       limpar(box).append(el('div', { class: 'pf-alerta' }, el('b', {}, 'Deu erro: '), e.message, el('br'), 'Para avisar, use "⚑ Avisar erro" ou "⧉ Relatório" aqui embaixo.'));
@@ -3111,12 +3273,26 @@
   let autoNaLegenda = false;
   let transcricaoArquivo = null; // { id, nome, dados } — arquivo .srt/.txt escolhido para o vídeo aberto
   let falhouMontar = false;
+  let ultimoVideoVisto = null;
   setInterval(() => {
     if (!document.body) return;
     try { montar(); } catch (e) { if (!falhouMontar) { falhouMontar = true; console.error('[Produtos Flow] não consegui montar o botão:', e); } }
+    // abriu OUTRO vídeo sem recarregar (o Studio troca de tela sozinho): a prévia/paradas do vídeo anterior somem
+    try {
+      const agora = chaveDoVideo();
+      if (ultimoVideoVisto && agora !== ultimoVideoVisto && !ocupado && etapa !== 'inicio') {
+        etapa = 'inicio'; previa.idVideo = null; previa.segs = null; previa.voltar = null; ultimaDeteccao = null;
+        acoesInicio();
+        const det = document.getElementById('pf-det'); if (det) det.style.display = 'none';
+        status('Outro vídeo aberto: clique em ▶ INICIAR para este vídeo.');
+      }
+      ultimoVideoVisto = agora;
+    } catch {}
     // foi mandado à página de Idiomas para ler a legenda: começa sozinho quando a página carregar
     try {
-      const ir = GM_getValue('pf-ir-legenda', '');
+      let ir = GM_getValue('pf-ir-legenda', '');
+      // pedido velho (mais de 20 min): não roda sozinho de surpresa numa visita futura à página de Idiomas
+      if (ir && Date.now() - (Number(GM_getValue('pf-ir-legenda-t0', 0)) || 0) > 20 * 60000) { GM_setValue('pf-ir-legenda', ''); ir = ''; }
       if (ir && !ocupado && location.pathname.includes('/video/' + ir + '/translations') && document.getElementById('pf-painel') && !autoNaLegenda) {
         autoNaLegenda = true;
         document.getElementById('pf-painel').classList.add('aberto');
