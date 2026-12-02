@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Produtos Flow — marcar produtos no YouTube Studio
 // @namespace    produtos-flow.cortes
-// @version      1.21.2
+// @version      1.21.3
 // @description  Escolhe produtos ligados ao convidado e ao assunto do corte, marca no Studio, distribui os tempos e PARA para conferência humana. Não salva nada sozinho. Sem IA.
 // @match        https://studio.youtube.com/*
 // @grant        GM_xmlhttpRequest
@@ -35,7 +35,7 @@
 
 (function () {
   'use strict';
-  const VERSAO = '1.21.2';
+  const VERSAO = '1.21.3';
 
   // ====================================================================================
   //  LISTAS — para acrescentar convidado ou tema, copie um bloco e troque os textos.
@@ -810,6 +810,22 @@
     return [...cont].filter(([, n]) => n >= 3).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([w]) => w);
   }
 
+  // Palavra da fala que é NOME PRÓPRIO: aparece com letra maiúscula no MEIO da frase (começo de frase não conta).
+  function ehNomeProprio(w, segs) {
+    const alvo = norm(w);
+    let maius = 0, total = 0;
+    for (const s of segs || []) {
+      const txt = String(s.texto || '').normalize('NFD').replace(/\p{M}/gu, '');
+      for (const m of txt.matchAll(/[\p{L}\p{N}]+/gu)) {
+        if (m[0].toLowerCase() !== alvo) continue;
+        const antes = txt.slice(0, m.index);
+        if (!antes.trim() || /[.!?…:]\s*["'”]?\s*$/.test(antes)) continue; // começo de frase: sempre maiúscula
+        total++;
+        if (/^\p{Lu}/u.test(m[0])) maius++;
+      }
+    }
+    return maius >= 2 && maius / Math.max(1, total) >= 0.6;
+  }
   // LIVROS CITADOS na fala: o que vem depois de "o livro", "livro chamado", "o livro do professor Fulano"… até a pontuação.
   // (o fim "(?=\s|$)" no lugar de \b é de propósito: \b não funciona depois de letra com acento, e "é escrava" passava)
   const INICIO_RUIM = /^(que|e|é|foi|um|uma|isso|esse|essa|dele|dela|meu|minha|seu|sua|novo|nova|inteiro|todo|toda|aqui|ali|lá|né|tá|pra|para|de|do|da|dos|das|no|na|ele|ela|eu|você|vc|aí|então|mas|só|também|tem|teve|era|está)(?=\s|$)/i;
@@ -976,9 +992,10 @@
     const expr = det.falaTexto ? expressoesDaFala(det.falaTexto).filter(x => x.n >= 3).map(x => x.frase.split(' ')) : [];
     const emExpressao = w => expr.some(ws => ws.includes(w));
     if (det.falaTexto && (det.fala || []).length) {
-      // palavra genérica sozinha ("estado", "governo") traz qualquer coisa: fica de fora
-      for (const w of (det.fala || []).filter(w => !emExpressao(w) && !GENERICAS.has(w)).slice(0, 3)) {
-        const ex = [[w.length > 5 ? w.slice(0, Math.max(5, w.length - 2)) + '*' : w]];
+      // palavra sozinha só vira busca se for NOME PRÓPRIO (Fachin, Moraes); palavra comum ("conduta", "ministro")
+      // trazia "Kit de conduíte", brinco de aço e livro de UTI (Erik 02/12). E vale a palavra INTEIRA, sem raiz solta.
+      for (const w of (det.fala || []).filter(w => !emExpressao(w) && !GENERICAS.has(w) && ehNomeProprio(w, det.segsFala)).slice(0, 3)) {
+        const ex = [[w, w + 's']];
         fila.push({ busca: 'livro ' + w, exige: ex, recusa: RECUSA_LIVRO, origem: 'fala', rotulo: 'palavra mais falada', chaves: [w], tempo: momentoNaFala(det.segsFala || [], [w]) });
         fila.push({ busca: w, exige: ex, recusa: ['adesivo', 'capinha', 'case', 'pelicula'], origem: 'fala', rotulo: 'palavra mais falada', chaves: [w], tempo: momentoNaFala(det.segsFala || [], [w]) });
       }
@@ -1168,7 +1185,7 @@
   const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { pastaDoEndereco, itensDaListagem, urlDoEndereco, versaoMaior, aprovadosQueValem, acharTranscricaoNaPasta, conferirDuracao, pedidoChatGPT, lerRespostaChatGPT, lerArquivoTranscricao, nomesNoCorte, planoPorFala, assuntosDaFala, expressoesDaFala, semPropaganda, MAPA_FALA, livrosCitados, momentoNaFala, atribuirTrechos, palavrasDaFala, frequencia, palavrasDoTitulo, produtosParaCobrir, cobertura, ehPessoa, repetido, CITADOS, CORINGAS_PADRAO, norm, tem, detectar, planoDeBuscas, aceita, escolher, planoDeTempos, linkEpisodio, nomeDoEpisodio, nomesDoEpisodio, titulo1, limparDescricao, lerExtras, CONVIDADOS, TEMAS, INDISPONIVEL };
+    module.exports = { ehNomeProprio, pastaDoEndereco, itensDaListagem, urlDoEndereco, versaoMaior, aprovadosQueValem, acharTranscricaoNaPasta, conferirDuracao, pedidoChatGPT, lerRespostaChatGPT, lerArquivoTranscricao, nomesNoCorte, planoPorFala, assuntosDaFala, expressoesDaFala, semPropaganda, MAPA_FALA, livrosCitados, momentoNaFala, atribuirTrechos, palavrasDaFala, frequencia, palavrasDoTitulo, produtosParaCobrir, cobertura, ehPessoa, repetido, CITADOS, CORINGAS_PADRAO, norm, tem, detectar, planoDeBuscas, aceita, escolher, planoDeTempos, linkEpisodio, nomeDoEpisodio, nomesDoEpisodio, titulo1, limparDescricao, lerExtras, CONVIDADOS, TEMAS, INDISPONIVEL };
     return;
   }
 
@@ -1504,7 +1521,7 @@
       }
     }
     if (transcricaoArquivo) {
-      const durs0 = todos('video').map(v => v.duration).filter(n => Number.isFinite(n) && n > 0);
+      const durs0 = [duracaoDoVideo()].filter(n => Number.isFinite(n) && n > 0);
       const dur = durs0.length ? Math.max(...durs0) : 0;
       const t = transcricaoArquivo.dados;
       segs = t.comTempo ? t.segs.map(x => ({ ...x })) : t.segs.map((x, i, arr) => ({ ini: x.p * dur, fim: (arr[i + 1] ? arr[i + 1].p : 1) * dur, texto: x.texto }));
@@ -1520,7 +1537,7 @@
       if (falhou && falhou.id !== idVideo) falhou = null;
       if (falhou) GM_setValue('pf-legenda-falhou', '');
       if (leg) {
-        const durs0 = todos('video').map(v => v.duration).filter(n => Number.isFinite(n) && n > 0);
+        const durs0 = [duracaoDoVideo()].filter(n => Number.isFinite(n) && n > 0);
         const dur = durs0.length ? Math.max(...durs0) : (leg.dur || 0);
         segs = leg.segs.map((x, i, arr) => ({ ini: x.p * dur, fim: (arr[i + 1] ? arr[i + 1].p : 1) * dur, texto: x.texto }));
         transcricao = segs.map(x => x.texto).join(' ');
@@ -1576,7 +1593,7 @@
     const jaTem = ja || 0;
     if (jaTem > 0) registrar('Este vídeo já tem ' + jaTem + ' produto(s). Vou manter e só completar.');
     // quantidade: no automático, o suficiente para cobrir o vídeo inteiro (cada produto cobre até 1 min)
-    const durs = todos('video').map(v => v.duration).filter(n => Number.isFinite(n) && n > 0);
+    const durs = [duracaoDoVideo()].filter(n => Number.isFinite(n) && n > 0);
     const duracaoVideo = durs.length ? Math.max(...durs) : NaN;
     let alvo = cfg.alvo;
     if (cfg.auto && Number.isFinite(duracaoVideo)) {
@@ -1667,7 +1684,7 @@
   function segsDisponiveis() {
     const id = idDoVideo();
     if (transcricaoArquivo && (!id || transcricaoArquivo.id === id) && transcricaoArquivo.dados.comTempo) return transcricaoArquivo.dados.segs;
-    const durs = todos('video').map(v => v.duration).filter(n => Number.isFinite(n) && n > 0);
+    const durs = [duracaoDoVideo()].filter(n => Number.isFinite(n) && n > 0);
     const dur = durs.length ? Math.max(...durs) : 0;
     if (transcricaoArquivo && (!id || transcricaoArquivo.id === id)) return transcricaoArquivo.dados.segs.map(x => ({ ini: x.p * dur, texto: x.texto }));
     if (id) { try { const g = JSON.parse(GM_getValue('legenda:' + id, '') || 'null'); if (g && g.segs && g.segs.length) return g.segs.map(x => ({ ini: x.p * (dur || g.dur || 0), texto: x.texto })); } catch {} }
@@ -1696,7 +1713,7 @@
     const painel = await abrirSeletor();
     await espera(1000);
     const jaTem = contagemMarcados(painel) || 0;
-    const durs = todos('video').map(v => v.duration).filter(n => Number.isFinite(n) && n > 0);
+    const durs = [duracaoDoVideo()].filter(n => Number.isFinite(n) && n > 0);
     const duracaoVideo = durs.length ? Math.max(...durs) : NaN;
     let alvo = cfg.alvo;
     if (cfg.auto && Number.isFinite(duracaoVideo)) alvo = Math.min(cfg.maximo, Math.max(cfg.minimo, produtosParaCobrir(duracaoVideo)));
@@ -2232,9 +2249,12 @@
     try { const rot = document.getElementById('pf-rot-arquivo'); if (rot) rot.textContent = '✔ ' + r.nome; } catch {}
     return true;
   }
+  // Duração do vídeo aberto. O Studio deixa players ESCONDIDOS de vídeos abertos antes na página (o "SEI LA" de 10:16
+  // virava 15:05 porque pegava o maior). Agora: só players VISÍVEIS; se aparecerem dois tamanhos diferentes, não chuta (NaN).
   function duracaoDoVideo() {
-    const d = todos('video').map(v => v.duration).filter(n => Number.isFinite(n) && n > 0);
-    return d.length ? Math.max(...d) : NaN;
+    const vids = todos('video').filter(v => Number.isFinite(v.duration) && v.duration > 0 && visivel(v));
+    const tamanhos = [...new Set(vids.map(v => Math.round(v.duration)))];
+    return tamanhos.length === 1 ? vids[0].duration : NaN;
   }
   function idDoVideo() {
     const m = location.href.match(/\/video\/([A-Za-z0-9_-]{11})/) || location.href.match(/[?&]udvid=([A-Za-z0-9_-]{11})/);
@@ -2871,7 +2891,7 @@
     let primeiraLinha = true, nMostrado = 0;
     const desenharLinha = () => {
       limpar(barra); limpar(escala);
-      if (!Number.isFinite(previa.duracao)) { const d = todos('video').map(v => v.duration).filter(n => Number.isFinite(n) && n > 0); if (d.length) previa.duracao = Math.max(...d); }
+      if (!Number.isFinite(previa.duracao)) { const d = [duracaoDoVideo()].filter(n => Number.isFinite(n) && n > 0); if (d.length) previa.duracao = Math.max(...d); }
       const dur = previa.duracao;
       const sel = caixas.filter(x => x.c.checked).map(x => x.p);
       if (!Number.isFinite(dur) || dur < 60) { aviso.textContent = ''; barra.style.display = 'none'; escala.style.display = 'none'; return; }
@@ -2894,7 +2914,7 @@
     const atualizar = () => {
       const n = caixas.filter(x => x.c.checked).length;
       // já avisa ANTES de marcar quantos faltam para não ficar buraco (cada produto cobre no máximo 1 min)
-      if (!Number.isFinite(previa.duracao)) { const d = todos('video').map(v => v.duration).filter(z => Number.isFinite(z) && z > 0); if (d.length) previa.duracao = Math.max(...d); }
+      if (!Number.isFinite(previa.duracao)) { const d = [duracaoDoVideo()].filter(z => Number.isFinite(z) && z > 0); if (d.length) previa.duracao = Math.max(...d); }
       const falta = Number.isFinite(previa.duracao) ? Math.max(0, produtosParaCobrir(previa.duracao) - n - jaTem) : 0;
       // F: o número do botão sobe (ou desce) contando até o novo valor
       const texto = k => (k ? '✓ Marcar ' + k + ' produto' + (k > 1 ? 's' : '') + (falta ? ' · faltam ' + falta : '') : 'Escolha um produto');
