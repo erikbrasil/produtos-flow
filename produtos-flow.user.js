@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Produtos Flow — marcar produtos no YouTube Studio
 // @namespace    produtos-flow.cortes
-// @version      1.22.0
+// @version      1.22.4
 // @description  Escolhe produtos ligados ao convidado e ao assunto do corte, marca no Studio, distribui os tempos e PARA para conferência humana. Não salva nada sozinho. Sem IA.
 // @match        https://studio.youtube.com/*
 // @grant        GM_xmlhttpRequest
@@ -35,7 +35,7 @@
 
 (function () {
   'use strict';
-  const VERSAO = '1.22.0';
+  const VERSAO = '1.22.4';
 
   // ====================================================================================
   //  LISTAS — para acrescentar convidado ou tema, copie um bloco e troque os textos.
@@ -407,6 +407,49 @@
     { nome: 'Carl Sagan', chaves: ['carl sagan', 'sagan'], busca: 'Cosmos Carl Sagan', exige: [['sagan']] },
     { nome: 'Darwin', chaves: ['darwin'], busca: 'A Origem das Espécies Darwin', exige: [['origem das especies']] },
   ];
+  // JOGOS E CONSOLES falados no corte (ou no título): o próprio jogo/console vira produto, sem exigir "livro".
+  // (04/12: corte "IGOR cobra GTA 6 no PC" falou GTA 15 vezes e Zelda 4, e não saiu nenhum produto de jogo)
+  // Em jogo de sucesso, camiseta, quadro e cartão da PlayStation Store também vendem (visto nos canais de games).
+  const RECUSA_JOGO = ['capa', 'capinha', 'adesivo', 'skin', 'pelicula', 'case', 'chaveiro', 'caneca', 'bolsa', 'protetor', 'suporte'];
+  const CARTAO_PSN = ['Cartão PlayStation Store', [['playstation store', 'psn', 'playstation network'], ['cartao', 'gift', 'credito', 'presente', 'recarga']]];
+  const JOGOS = [
+    { nome: 'GTA 6', chaves: ['gta', 'gta 6', 'gta vi', 'gta seis', 'grand theft auto'], personagens: ['jason', 'lucia', 'leonida'], buscas: [['GTA VI PS5', [['gta', 'grand theft auto'], ['vi', '6']], [...RECUSA_JOGO, 'camiseta', 'camisa', 'quadro', 'poster']], ['Camiseta GTA VI', [['gta', 'grand theft auto'], ['camiseta', 'camisa']]], ['Quadro GTA 6', [['gta', 'grand theft auto'], ['quadro', 'poster', 'placa']]], CARTAO_PSN] },
+    { nome: 'GTA 5', chaves: ['gta 5', 'gta v', 'gta cinco'], buscas: [['GTA V', [['gta', 'grand theft auto'], ['v', '5']], RECUSA_JOGO]] },
+    { nome: 'Zelda', chaves: ['zelda', 'ocarina of time', 'tears of the kingdom', 'breath of the wild'], buscas: [['Zelda Nintendo Switch', [['zelda']], RECUSA_JOGO]] },
+    { nome: 'Nintendo Switch', chaves: ['nintendo switch', 'switch 2', 'switch dois'], buscas: [['Nintendo Switch 2', [['nintendo'], ['switch']], [...RECUSA_JOGO, 'controle', 'carregador', 'cartao de memoria']]] },
+    { nome: 'Super Mario', chaves: ['super mario', 'mario kart', 'mario bros', 'mario odyssey'], buscas: [['Super Mario Nintendo Switch', [['mario']], RECUSA_JOGO]] },
+    { nome: 'Pokémon', chaves: ['pokemon'], buscas: [['Pokémon Nintendo Switch', [['pokemon']], RECUSA_JOGO]] },
+    { nome: 'Minecraft', chaves: ['minecraft'], buscas: [['Minecraft', [['minecraft']], ['adesivo', 'capinha', 'pelicula']]] },
+    { nome: 'Fortnite', chaves: ['fortnite'], buscas: [['Fortnite', [['fortnite']], ['adesivo', 'capinha', 'pelicula']]] },
+    { nome: 'Red Dead Redemption', chaves: ['red dead', 'redemption'], buscas: [['Red Dead Redemption 2', [['red dead']], RECUSA_JOGO]] },
+    { nome: 'God of War', chaves: ['god of war', 'kratos'], buscas: [['God of War PS5', [['god of war']], RECUSA_JOGO]] },
+    { nome: 'The Last of Us', chaves: ['the last of us', 'last of us'], buscas: [['The Last of Us', [['last of us']], RECUSA_JOGO]] },
+    { nome: 'Call of Duty', chaves: ['call of duty'], buscas: [['Call of Duty', [['call of duty']], RECUSA_JOGO]] },
+    { nome: 'EA FC', chaves: ['ea fc', 'fc 26', 'fc 25', 'ea sports fc'], buscas: [['EA Sports FC 26', [['ea sports', 'fc 26', 'fc26']], RECUSA_JOGO]] },
+    { nome: 'Elden Ring', chaves: ['elden ring'], buscas: [['Elden Ring', [['elden ring']], RECUSA_JOGO]] },
+    { nome: 'Resident Evil', chaves: ['resident evil'], buscas: [['Resident Evil', [['resident evil']], RECUSA_JOGO]] },
+    { nome: 'Cyberpunk', chaves: ['cyberpunk'], buscas: [['Cyberpunk 2077', [['cyberpunk']], RECUSA_JOGO]] },
+    { nome: 'Hollow Knight', chaves: ['hollow knight', 'silksong'], buscas: [['Hollow Knight', [['hollow knight']], RECUSA_JOGO]] },
+    { nome: 'Mortal Kombat', chaves: ['mortal kombat'], buscas: [['Mortal Kombat', [['mortal kombat']], RECUSA_JOGO]] },
+    { nome: 'Street Fighter', chaves: ['street fighter'], buscas: [['Street Fighter 6', [['street fighter']], RECUSA_JOGO]] },
+    { nome: 'Gran Turismo', chaves: ['gran turismo'], buscas: [['Gran Turismo 7', [['gran turismo']], RECUSA_JOGO]] },
+    { nome: 'Assassin\'s Creed', chaves: ['assassins creed', 'assassin s creed'], buscas: [['Assassin\'s Creed', [['assassin*'], ['creed']], RECUSA_JOGO]] },
+    { nome: 'Hogwarts Legacy', chaves: ['hogwarts legacy'], buscas: [['Hogwarts Legacy', [['hogwarts']], RECUSA_JOGO]] },
+    { nome: 'Tetris', chaves: ['tetris'], buscas: [['Tetris', [['tetris']], ['adesivo', 'capinha']]] },
+    { nome: 'PS5 Pro', chaves: ['ps5 pro', 'playstation 5 pro', 'play 5 pro'], buscas: [['PS5 Pro', [['ps5', 'playstation 5'], ['pro']], [...RECUSA_JOGO, 'controle', 'headset']]] },
+    { nome: 'Xbox', chaves: ['xbox'], buscas: [['Console Xbox Series', [['xbox'], ['series', 'console']], [...RECUSA_JOGO, 'controle', 'headset', 'cartao']]] },
+    { nome: 'Steam Deck', chaves: ['steam deck'], buscas: [['Steam Deck', [['steam deck']], RECUSA_JOGO]] },
+  ];
+  // até 5 jogos, o mais falado primeiro. Precisa estar no TÍTULO ou ser falado pelo menos 2 vezes
+  // (um "tá no GTA 6?" de passagem num corte sobre música não vira produto de GTA).
+  function jogosDaFala(titulo, fala, segs) {
+    if (!titulo && !fala) return [];
+    // conta cada vez uma só: "gta 6" já conta como "gta" (senão um "GTA 6" valia por dois)
+    const contar = (texto, chaves) => frequencia(texto, chaves.filter(k => !chaves.some(k2 => k2 !== k && (k + ' ').startsWith(k2 + ' '))));
+    return JOGOS.map(j => ({ ...j, n: contar(fala || '', j.chaves), noTitulo: contar(titulo || '', j.chaves) > 0 }))
+      .filter(j => j.noTitulo || j.n >= 2)
+      .sort((x, y) => (y.noTitulo - x.noTitulo) || (y.n - x.n)).slice(0, 5).map(j => ({ ...j, tempo: momentoNaFala(segs || [], j.chaves) }));
+  }
   function autoresDaFala(texto, segs) {
     if (!texto) return [];
     return AUTORES.map(a => ({ ...a, n: frequencia(texto, a.chaves) })).filter(a => a.n > 0)
@@ -655,7 +698,7 @@
     const ambos = doTitulo.filter(w => fala.some(f => f.startsWith(w.slice(0, 5))));
     // com legenda: só palavras FALADAS (as do título que ninguém fala, tipo "conflitos", "poderia", ficam de fora)
     const palavras = transcricao && fala.length ? [...new Set([...fala.slice(0, 4), ...ambos])].slice(0, 4) : [...new Set([...ambos, ...fala.slice(0, 3), ...doTitulo])].slice(0, 4);
-    return { citados, convidados: convidados.slice(0, 4), temas: temasFinais, palavras, fala, livros: segs ? livrosCitados(semPropaganda(segs)) : [], assuntos: segs ? assuntosDaFala(segs) : [], falaTexto: falaLimpa, segsFala: segsLimpos };
+    return { citados, convidados: convidados.slice(0, 4), temas: temasFinais, palavras, fala, livros: segs ? livrosCitados(semPropaganda(segs)) : [], assuntos: segs ? assuntosDaFala(segs) : [], falaTexto: falaLimpa, segsFala: segsLimpos, jogos: jogosDaFala(titulo, falaLimpa, segsLimpos) };
   }
 
   // Transcrição de ARQUIVO (Premiere, programa de transcrição, etc.): .srt, .vtt ou .txt.
@@ -931,7 +974,7 @@
 
   // Palavras "de assunto" do título do corte: tira artigos, verbos de chamada ("revela", "quebrou"),
   // adjetivos de clique ("obscura", "bizarro"), risadas e nomes de pessoas. O que sobra vira busca.
-  const VAZIAS = new Set(('diferente diferentes normal normais a o os as e e de da do das dos em no na nos nas num numa um uma uns umas que com sem por para pra pro pros sobre ' +
+  const VAZIAS = new Set(('diferente diferentes normal normais a o os as e e de da do das dos em no na nos nas num numa um uma uns umas que com sem por para pra pro pros sobre vivo live jogando ' +
     'ser foi era sao tem ter vai vao ja muito muita mais menos como quando onde porque qual quais quem esse essa esses essas isso este esta isto ' +
     'aquele aquela ele ela eles elas voce voces vc seu sua seus suas meu minha nosso nossa nao sim so tudo nada todo toda todos todas aqui ali la ' +
     'agora hoje ontem depois antes ate entre contra desde cada outro outra mesmo mesma ainda tambem sempre nunca vez vezes coisa coisas gente cara ' +
@@ -980,11 +1023,13 @@
   function planoDeBuscas(det, coringas) {
     const fila = [];
     // o que a pessoa digitou em "Assunto do corte" vem antes de tudo
+    // jogo ou videogame digitado (GTA 6, PlayStation 5, Xbox): busca o produto, não "livro GTA 6"
+    const ehDeGame = d => JOGOS.some(j => j.chaves.some(k => tem(d, k))) || /\b(playstation|play [345]|ps[345]|xbox|nintendo|console|videogame|video game)\b/.test(norm(d));
     for (const d of det.dicas || []) {
       const fortes = palavrasFortes(d);
       if (!fortes.length) continue;
       const ex = fortes.map(w => [w.length > 4 ? w.slice(0, w.length - 1) + '*' : w]);
-      fila.push({ busca: 'livro ' + d, exige: ex, recusa: RECUSA_LIVRO, origem: 'citado', rotulo: 'assunto digitado', chaves: fortes });
+      if (!ehDeGame(d)) fila.push({ busca: 'livro ' + d, exige: ex, recusa: RECUSA_LIVRO, origem: 'citado', rotulo: 'assunto digitado', chaves: fortes });
       fila.push({ busca: d, exige: ex, recusa: ['adesivo', 'capinha', 'case', 'pelicula'], origem: 'citado', rotulo: 'assunto digitado', chaves: fortes });
     }
     // produtos que vocês já aprovaram neste episódio / convidado / assunto
@@ -1006,8 +1051,15 @@
     for (const a of autoresDaFala(det.falaTexto, det.segsFala)) {
       fila.push({ busca: a.busca, exige: a.exige, recusa: RECUSA_LIVRO, origem: 'citado', rotulo: 'livro do autor citado', chaves: a.chaves, tempo: a.tempo });
     }
+    // jogos e consoles falados no corte (GTA 6, Zelda, Minecraft…): o próprio jogo, sem "livro"
+    const jogos = det.jogos || [];
+    for (const j of jogos) {
+      for (const [b, exige, recusa] of j.buscas) fila.push({ busca: b, exige, recusa: recusa || [], origem: 'citado', rotulo: 'jogo citado no corte', chaves: j.chaves, tempo: j.tempo });
+    }
+    const ehDeJogo = a => jogos.some(j => j.chaves.some(k => k.includes(' ') && tem(a.buscas[0][0], k)));
     // ASSUNTOS DA FALA: o que o corte mais repete, cada um com o momento em que é falado
     for (const a of det.assuntos || []) {
+      if (a.expressao && ehDeJogo(a)) continue; // "livro nintendo switch": o jogo/console já entrou acima
       for (const [b, exige, recusa] of a.buscas.slice(0, a.n >= 10 ? 2 : 1)) {
         // expressão solta (sem dicionário) continua exigindo "livro" no nome do produto ("hello kitty" virava mochila)
         fila.push({ busca: b, exige: a.expressao ? exige : semLivro(exige), recusa: [...(recusa || []), ...(ehBuscaDeLivro(b) || exige.some(g => g.includes('livro')) ? RECUSA_LIVRO : [])], origem: 'fala', rotulo: 'assunto da fala', chaves: a.chaves, tempo: a.tempo });
@@ -1020,7 +1072,9 @@
     if (det.falaTexto && (det.fala || []).length) {
       // palavra sozinha só vira busca se for NOME PRÓPRIO (Fachin, Moraes); palavra comum ("conduta", "ministro")
       // trazia "Kit de conduíte", brinco de aço e livro de UTI (Erik 02/12). E vale a palavra INTEIRA, sem raiz solta.
-      for (const w of (det.fala || []).filter(w => !emExpressao(w) && !GENERICAS.has(w) && ehNomeProprio(w, det.segsFala)).slice(0, 3)) {
+      // personagem do jogo citado (Jason e Lucia do GTA 6) não vira "livro jason"/"livro lucia"
+      const personagem = w => jogos.some(j => (j.personagens || []).includes(w));
+      for (const w of (det.fala || []).filter(w => !emExpressao(w) && !GENERICAS.has(w) && !personagem(w) && ehNomeProprio(w, det.segsFala)).slice(0, 3)) {
         // só a busca "livro <nome>" (a busca solta pelo nome trazia "Camisa Seleção Brasil", "Árvore de Natal")
         const ex = [[w, w + 's']];
         fila.push({ busca: 'livro ' + w, exige: ex, recusa: RECUSA_LIVRO, origem: 'fala', rotulo: 'palavra mais falada', chaves: [w], tempo: momentoNaFala(det.segsFala || [], [w]) });
@@ -1147,6 +1201,7 @@
       };
       pega(achados.filter(p => p.origem === 'citado' && p.rotulo === 'assunto digitado'), alvo);
       pega(achados.filter(p => p.origem === 'citado' && /^livro (citado na fala|do autor citado)$/.test(p.rotulo)), alvo);
+      pega(achados.filter(p => p.origem === 'citado' && p.rotulo === 'jogo citado no corte'), alvo);
       pega(achados.filter(p => p.origem === 'aprovado'), Math.min(alvo, out.length + 4)); // já aprovados por vocês
       // convidado que É o produto (Vinheteiro → teclado/piano): até 4 vagas, logo no começo
       pega(achados.filter(p => p.origem === 'convidado-produto'), Math.min(alvo, out.length + 4));
@@ -1274,6 +1329,7 @@
   const listaCoringas = () => cfg.coringas.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
   const log = [];
   let ocupado = false, parar = false, etapa = 'inicio', ultimaDeteccao = null, ultimosEscolhidos = [], ultimosCandidatos = [], ultimaCobertura = null, ultimasFrases = null;
+  let soPalavras = null; // vídeo em que a pessoa mandou seguir sem transcrição (só título + palavras digitadas)
   // estado da prévia: todos os achados, buscas puladas, alternativas por busca, duração e chaves de aprendizado
   let previa = { achados: [], pulados: [], alternativas: new Map(), duracao: NaN, faltam: 0, jaTem: 0, recentes: [], chaves: [], segs: null };
 
@@ -1538,7 +1594,7 @@
           }
           e.message = esperar ? 'a legenda não ficou pronta em 15 minutos' : 'o YouTube ainda estava gerando a legenda';
         }
-        GM_setValue('pf-legenda-falhou', JSON.stringify({ id, motivo: e.message }));
+        GM_setValue('pf-legenda-falhou', JSON.stringify({ id, motivo: e.message, t: Date.now() }));
         if (veioDeDetalhes || GM_getValue('pf-ir-legenda-espera', '') === '1') { status('Legenda: ' + e.message + '. Voltando para Detalhes para seguir pelo título…'); return await voltar(); }
         throw e;
       }
@@ -1557,6 +1613,8 @@
     // fala do corte (legenda automática) → assuntos centrais
     let transcricao = '', segs = null, motivoLegenda = '';
     const idVideo = idDoVideo();
+    // a página recarregou (ida à página de Idiomas, F5): traz de volta as palavras digitadas para este vídeo
+    if (!cfg.dica) { const g = dicaGuardada(); if (g) { cfg.dica = g; const d = document.getElementById('pf-dica'); if (d) d.value = g; registrar('Palavras digitadas antes, guardadas: ' + g); } }
     if (transcricaoArquivo && transcricaoArquivo.id !== (idVideo || location.pathname)) transcricaoArquivo = null; // era de outro vídeo
     // achada na pasta antes de o vídeo carregar (sem conferir a duração): procura de novo, agora com a duração
     if (transcricaoArquivo && transcricaoArquivo.daPasta && !transcricaoArquivo.durConferida && Number.isFinite(duracaoDoVideo())) transcricaoArquivo = null;
@@ -1565,8 +1623,10 @@
     // Tem pasta escolhida mas a transcrição deste vídeo não está lá: NÃO vai sozinho para a legenda do YouTube
     // (sair da página faz perder a pasta). Avisa, continua procurando a cada minuto e deixa você escolher.
     // (se a legenda do YouTube já falhou para este vídeo, não para de novo aqui: segue e mostra o motivo)
-    let legendaJaFalhou = false; try { const x = JSON.parse(GM_getValue('pf-legenda-falhou', '') || 'null'); legendaJaFalhou = !!(x && x.id === idVideo); } catch {}
-    if (!transcricaoArquivo && idVideo && !legendaJaFalhou && GM_getValue('pf-forcar-legenda', '') !== idVideo && !GM_getValue('legenda:' + idVideo, '')) {
+    // a legenda do YouTube já falhou neste vídeo (há menos de 30 min): não para de novo pedindo a legenda
+    // (antes o aviso valia uma vez só e o INICIAR seguinte caía no mesmo beco: ia e voltava sem legenda)
+    const legendaJaFalhou = !!legendaFalhou(idVideo);
+    if (!transcricaoArquivo && idVideo && soPalavras !== idVideo && !legendaJaFalhou && GM_getValue('pf-forcar-legenda', '') !== idVideo && !GM_getValue('legenda:' + idVideo, '')) {
       const hp = await lerPasta().catch(() => null);
       if (hp) {
         const base = nomeArquivoDoVideo();
@@ -1576,9 +1636,14 @@
           ? 'O Tampermonkey não deixou ler a pasta "' + hp.name + '". Na página de extensões do navegador, Tampermonkey → Detalhes: ligue "Permitir acesso aos URLs de arquivo" e ponha "Acesso ao site" em "Em todos os sites". Depois aperte F5.'
           : 'Não achei a transcrição de ' + quem + ' na pasta "' + hp.name + '" (nem nas subpastas). Confiro de novo a cada minuto; quando achar, clique em INICIAR.';
         registrar('Pasta "' + hp.name + '": sem transcrição de ' + quem + '. Não fui para a legenda do YouTube sozinho.');
-        atualizarFonte(msg); status(msg);
+        atualizarFonte(msg);
+        // sem transcrição (ex.: live sem legenda ainda): dá para seguir só pelo título + palavras digitadas
+        const temPalavras = !!cfg.dica.trim();
+        status(msg + (temPalavras ? ' Ou clique em "Seguir só com as palavras".' : ' Ou escreva o assunto na caixa (ex.: GTA 6, PlayStation 5) e clique em "Seguir só com as palavras".'));
         agendarNovaProcura(idVideo || location.pathname);
-        acoes(btn('▶ INICIAR', () => rodar(etapaProdutos), 'pf-brilho'), btn('Usar a legenda do YouTube', () => { GM_setValue('pf-forcar-legenda', idVideo); rodar(etapaProdutos); }, 'sec'));
+        acoes(btn('▶ INICIAR', () => rodar(etapaProdutos), 'pf-brilho'),
+          btn('Seguir só com as palavras', () => { soPalavras = idVideo; rodar(etapaProdutos); }, 'sec'),
+          btn('Usar a legenda do YouTube', () => { GM_setValue('pf-legenda-falhou', ''); GM_setValue('pf-forcar-legenda', idVideo); rodar(etapaProdutos); }, 'sec'));
         return;
       }
     }
@@ -1599,15 +1664,15 @@
       segs = t.comTempo ? t.segs.map(x => ({ ...x })) : t.segs.map((x, i, arr) => ({ ini: x.p * dur, fim: (arr[i + 1] ? arr[i + 1].p : 1) * dur, texto: x.texto }));
       transcricao = segs.map(x => x.texto).join(' ');
       registrar('Transcrição do arquivo "' + transcricaoArquivo.nome + '": ' + segs.length + ' trechos' + (t.comTempo ? ' com horário' : ' (sem horário: tempo estimado)') + '. Não preciso da legenda do YouTube.');
+    } else if (idVideo && soPalavras === idVideo) {
+      motivoLegenda = 'sem transcrição: segui pelo título' + (cfg.dica.trim() ? ' e pelas palavras digitadas' : '');
+      registrar('Sem transcrição: sigo pelo título' + (cfg.dica.trim() ? ' e pelas palavras digitadas (' + cfg.dica.trim() + ')' : '') + '. Não fui à página de Idiomas.');
     } else if (idVideo) {
       // legenda: já guardada (lida na página de Idiomas) → usa; senão vai até a página de Idiomas NESTA aba,
       // lê e volta sozinho (funciona em qualquer navegador, porque é a tela de verdade)
       let leg = null;
       try { const g = JSON.parse(GM_getValue('legenda:' + idVideo, '') || 'null'); if (g && g.ok && g.segs && g.segs.length) leg = g; } catch {}
-      let falhou = null;
-      try { falhou = JSON.parse(GM_getValue('pf-legenda-falhou', '') || 'null'); } catch {}
-      if (falhou && falhou.id !== idVideo) falhou = null;
-      if (falhou) GM_setValue('pf-legenda-falhou', '');
+      const falhou = legendaFalhou(idVideo); // vale 30 min; "Usar a legenda do YouTube" apaga e tenta de novo
       if (leg) {
         const durs0 = [duracaoDoVideo()].filter(n => Number.isFinite(n) && n > 0);
         const dur = durs0.length ? Math.max(...durs0) : (leg.dur || 0);
@@ -1616,7 +1681,7 @@
         registrar('Legenda do corte: ' + segs.length + ' frases, ' + transcricao.split(' ').length + ' palavras.');
       } else if (falhou) {
         motivoLegenda = falhou.motivo;
-        registrar('Legenda: ' + falhou.motivo + '. Sigo pelo título.');
+        registrar('Legenda: ' + falhou.motivo + '. Sigo pelo título' + (cfg.dica.trim() ? ' e pelas palavras digitadas (' + cfg.dica.trim() + ')' : '') + '.');
       } else {
         registrar('Vou até a página de Idiomas ler a legenda do corte e já volto sozinho (não salvo nada).');
         GM_setValue('pf-ir-legenda', idVideo); GM_setValue('pf-ir-legenda-t0', Date.now()); GM_setValue('pf-ir-legenda-espera', '');
@@ -2387,6 +2452,27 @@
     const m = location.href.match(/\/video\/([A-Za-z0-9_-]{11})/) || location.href.match(/[?&]udvid=([A-Za-z0-9_-]{11})/);
     return m ? m[1] : location.pathname;
   }
+  // palavras do "Assunto do corte": ficam guardadas POR VÍDEO (12 h, até 30 vídeos), para não sumirem quando a
+  // página recarrega (ida à página de Idiomas, F5) nem passarem para outro vídeo
+  const VALIDADE_DICA = 12 * 3600000;
+  function guardarDica(v) {
+    try {
+      const m = JSON.parse(GM_getValue('pf-dicas', '') || '{}'), agora = Date.now(), id = chaveDoVideo();
+      for (const k of Object.keys(m)) if (!m[k] || agora - m[k].t > VALIDADE_DICA) delete m[k];
+      if (String(v || '').trim()) m[id] = { v: String(v), t: agora }; else delete m[id];
+      const ks = Object.keys(m).sort((a, b) => m[b].t - m[a].t); for (const k of ks.slice(30)) delete m[k];
+      GM_setValue('pf-dicas', JSON.stringify(m));
+    } catch {}
+  }
+  function dicaGuardada() {
+    try { const g = JSON.parse(GM_getValue('pf-dicas', '') || '{}')[chaveDoVideo()]; if (g && Date.now() - g.t < VALIDADE_DICA) return g.v || ''; } catch {}
+    return '';
+  }
+  // a legenda do YouTube falhou neste vídeo há menos de 30 min? (live/vídeo novo sem legenda ainda)
+  function legendaFalhou(id) {
+    try { const x = JSON.parse(GM_getValue('pf-legenda-falhou', '') || 'null'); if (x && id && x.id === id && x.t && Date.now() - x.t < 30 * 60000) return x; } catch {}
+    return null;
+  }
   function idDoVideo() {
     const m = location.href.match(/\/video\/([A-Za-z0-9_-]{11})/) || location.href.match(/[?&]udvid=([A-Za-z0-9_-]{11})/);
     if (m) return m[1];
@@ -2756,7 +2842,9 @@
     const autoCx = el('input', { type: 'checkbox', id: 'pf-auto' }); autoCx.checked = cfg.auto;
     const notasCx = el('input', { type: 'checkbox', id: 'pf-notas-cx' }); notasCx.checked = GM_getValue('notas', true) !== false;
     const dica = el('input', { type: 'text', id: 'pf-dica', placeholder: 'Assunto do corte (opcional): economia, juros', title: 'Palavras do assunto, separadas por vírgula. Vêm antes de tudo na busca.', style: 'width:100%;margin-top:10px' });
-    campoDigitavel(dica, 'Assunto do corte (palavras separadas por vírgula):', v => { cfg.dica = v; });
+    if (!cfg.dica) cfg.dica = dicaGuardada();
+    dica.value = cfg.dica;
+    campoDigitavel(dica, 'Assunto do corte (palavras separadas por vírgula):', v => { cfg.dica = v; guardarDica(v); });
     const numero = (input, nome, chave, padrao) => campoDigitavel(input, nome + ' (número):', v => { const n = Math.max(1, Math.min(30, Number(v) || padrao)); input.value = n; cfg[chave] = n; GM_setValue(chave, n); });
     const maximo = el('input', { type: 'number', id: 'pf-max', min: '1', max: '30' }); maximo.value = cfg.maximo;
     const minimo = el('input', { type: 'number', id: 'pf-min', min: '1', max: '30' }); minimo.value = cfg.minimo;
@@ -3079,7 +3167,7 @@
     const lista = el('div', { class: 'pf-cards' });
     const montarCard = x => {
       const { p, c } = x;
-      const sub = (/^livro (citado na fala|do autor citado)$/.test(p.rotulo) ? p.rotulo : ROTULO_ORIGEM[p.origem] || '') + (Number.isFinite(p.tempo) ? ' · falado em ' + mmss(p.tempo) : '') + (p.loja ? ' · ' + p.loja : '') + (p.recente ? ' · já usado num corte recente' : '');
+      const sub = (/^(livro (citado na fala|do autor citado)|jogo citado no corte)$/.test(p.rotulo) ? p.rotulo : ROTULO_ORIGEM[p.origem] || '') + (Number.isFinite(p.tempo) ? ' · falado em ' + mmss(p.tempo) : '') + (p.loja ? ' · ' + p.loja : '') + (p.recente ? ' · já usado num corte recente' : '');
       const foto = el('div', { class: 'pf-foto' });
       if (p.img) { const im = el('img', { src: p.img, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }); im.onerror = () => im.remove(); foto.append(im); }
       const alternativas = (previa.alternativas.get(p.busca) || []).filter(a => a.nome !== p.nome && !caixas.some(y => y.p.nome === a.nome));
@@ -3215,7 +3303,7 @@
       el('div', { class: falta ? 'pf-alerta' : 'pf-ok' },
         el('b', {}, 'Tempos colocados.'), ' Confira no Studio e clique em ', el('b', {}, 'Pronto'), ' (em vídeo publicado, depois ', el('b', {}, 'Salvar'), ').',
         falta ? el('div', { style: 'margin-top:4px' }, 'Ficou buraco: faltam ' + falta + ' produto(s) para cobrir o vídeo todo (cada um cobre até 1 min).') : null)].filter(Boolean));
-    acoes(btn('Fechar / novo vídeo', () => { etapa = 'inicio'; cfg.dica = ''; const d = document.getElementById('pf-dica'); if (d) d.value = ''; acoesInicio(); status('Pronto para o próximo vídeo.'); }, 'sec'));
+    acoes(btn('Fechar / novo vídeo', () => { etapa = 'inicio'; cfg.dica = ''; guardarDica(''); const d = document.getElementById('pf-dica'); if (d) d.value = ''; acoesInicio(); status('Pronto para o próximo vídeo.'); }, 'sec'));
   }
 
   async function rodar(fn, opcoes = {}) {
@@ -3280,6 +3368,14 @@
     // abriu OUTRO vídeo sem recarregar (o Studio troca de tela sozinho): a prévia/paradas do vídeo anterior somem
     try {
       const agora = chaveDoVideo();
+      // "Assunto do corte" é de CADA vídeo: ao trocar de vídeo, as palavras do anterior não vão junto
+      // (antes "GTA 6" digitado numa live entrava na busca do próximo corte)
+      if (ultimoVideoVisto && agora !== ultimoVideoVisto && !ocupado) {
+        const ehId = k => /^[A-Za-z0-9_-]{11}$/.test(k || '');
+        if (ehId(ultimoVideoVisto)) cfg.dica = ''; // ficaram guardadas para aquele vídeo
+        if (ehId(agora)) { const g = dicaGuardada(); if (g) cfg.dica = g; else if (cfg.dica) guardarDica(cfg.dica); }
+        const d = document.getElementById('pf-dica'); if (d && d.value !== cfg.dica) d.value = cfg.dica;
+      }
       if (ultimoVideoVisto && agora !== ultimoVideoVisto && !ocupado && etapa !== 'inicio') {
         etapa = 'inicio'; previa.idVideo = null; previa.segs = null; previa.voltar = null; ultimaDeteccao = null;
         acoesInicio();
