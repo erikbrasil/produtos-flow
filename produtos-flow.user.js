@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Produtos Flow — marcar produtos no YouTube Studio
 // @namespace    produtos-flow.cortes
-// @version      1.22.5
+// @version      1.22.6
 // @description  Escolhe produtos ligados ao convidado e ao assunto do corte, marca no Studio, distribui os tempos e PARA para conferência humana. Não salva nada sozinho. Sem IA.
 // @match        https://studio.youtube.com/*
 // @grant        GM_xmlhttpRequest
@@ -35,7 +35,7 @@
 
 (function () {
   'use strict';
-  const VERSAO = '1.22.5';
+  const VERSAO = '1.22.6';
 
   // ====================================================================================
   //  LISTAS — para acrescentar convidado ou tema, copie um bloco e troque os textos.
@@ -1627,7 +1627,9 @@
     // a legenda do YouTube já falhou neste vídeo (há menos de 30 min): não para de novo pedindo a legenda
     // (antes o aviso valia uma vez só e o INICIAR seguinte caía no mesmo beco: ia e voltava sem legenda)
     const legendaJaFalhou = !!legendaFalhou(idVideo);
-    if (!transcricaoArquivo && idVideo && soPalavras !== idVideo && !legendaJaFalhou && GM_getValue('pf-forcar-legenda', '') !== idVideo && !GM_getValue('legenda:' + idVideo, '')) {
+    // "Legenda YT" escolhida no painel (lote de vídeos antigos): não para aqui, vai direto à legenda do YouTube
+    if (!transcricaoArquivo && idVideo && ytFixa()) registrar('Legenda YT escolhida: a transcrição não está na pasta, vou direto à legenda do YouTube.');
+    if (!transcricaoArquivo && idVideo && !ytFixa() && soPalavras !== idVideo && !legendaJaFalhou && GM_getValue('pf-forcar-legenda', '') !== idVideo && !GM_getValue('legenda:' + idVideo, '')) {
       const hp = await lerPasta().catch(() => null);
       if (hp) {
         const base = nomeArquivoDoVideo();
@@ -1640,7 +1642,8 @@
         atualizarFonte(msg);
         // sem transcrição (ex.: live sem legenda ainda): dá para seguir só pelo título + palavras digitadas
         const temPalavras = !!cfg.dica.trim();
-        status(msg + (temPalavras ? ' Ou clique em "Seguir só com as palavras".' : ' Ou escreva o assunto na caixa (ex.: GTA 6, PlayStation 5) e clique em "Seguir só com as palavras".'));
+        status(msg + (temPalavras ? ' Ou clique em "Seguir só com as palavras".' : ' Ou escreva o assunto na caixa (ex.: GTA 6, PlayStation 5) e clique em "Seguir só com as palavras".') +
+          (erroLeitura && erroLeitura.semAcesso ? '' : ' Vídeo antigo? Clique no quadrado "Legenda YT" e eu não paro mais aqui por 12 h.'));
         agendarNovaProcura(idVideo || location.pathname);
         acoes(btn('▶ INICIAR', () => rodar(etapaProdutos), 'pf-brilho'),
           btn('Seguir só com as palavras', () => { soPalavras = idVideo; rodar(etapaProdutos); }, 'sec'),
@@ -2470,6 +2473,8 @@
     return '';
   }
   // a legenda do YouTube falhou neste vídeo há menos de 30 min? (live/vídeo novo sem legenda ainda)
+  // quadrado "Legenda YT" clicado há menos de 12 h (clicar em "Pasta" desfaz)
+  function ytFixa() { const t = Number(GM_getValue('pf-yt-fixa', '') || 0); return t > 0 && Date.now() - t < 12 * 3600000; }
   function legendaFalhou(id) {
     try { const x = JSON.parse(GM_getValue('pf-legenda-falhou', '') || 'null'); if (x && id && x.id === id && x.t && Date.now() - x.t < 30 * 60000) return x; } catch {}
     return null;
@@ -2802,6 +2807,7 @@
     const tipo = transcricaoArquivo ? (transcricaoArquivo.daPasta ? 'pasta' : 'arquivo') : 'yt';
     for (const t of ['pasta', 'arquivo', 'yt']) { const e = document.getElementById('pf-fonte-' + t); if (e) e.classList.toggle('ativa', t === tipo); }
     const lp = document.getElementById('pf-links-pasta'); if (lp) lp.style.display = tipo === 'arquivo' ? 'none' : '';
+    const sy = document.getElementById('pf-sub-yt'); if (sy) sy.textContent = ytFixa() ? 'fixa 12 h' : 'reserva';
     const u = document.getElementById('pf-usando'); if (!u) return;
     u.classList.toggle('ok', !!transcricaoArquivo && !msg);
     u.classList.toggle('msg', !!msg); // recado (não nome de arquivo): quebra a linha em vez de cortar
@@ -2907,11 +2913,13 @@
       pastaMemoria = pastaDoEndereco(end); erroPasta = '';
       usarPasta(pastaMemoria);
     };
-    botaoPasta.onclick = () => { lerPasta().then(h => { if (!h) return pedirEndereco(); transcricaoArquivo = null; procurarNaPastaAoAbrir(); }); };
+    const procurarNaPasta = () => { lerPasta().then(h => { if (!h) return pedirEndereco(); transcricaoArquivo = null; procurarNaPastaAoAbrir(); }); };
+    botaoPasta.onclick = () => { GM_setValue('pf-yt-fixa', ''); atualizarFonte(); procurarNaPasta(); }; // volta ao normal (para de ir direto à legenda)
     trocarPasta.onclick = pedirEndereco;
-    procurarDeNovo.onclick = () => botaoPasta.onclick();
+    procurarDeNovo.onclick = procurarNaPasta;
     void escolherEUsar; // (janela de pasta do navegador: guardada como reserva; no Opera ela recusava a pasta)
-    botaoYt.onclick = () => { transcricaoArquivo = null; atualizarFonte(); status('Vou usar a legenda automática do YouTube.'); };
+    // lote de vídeos antigos (não estão na pasta): "Legenda YT" fica escolhida por 12 h e o INICIAR não para mais pedindo a legenda
+    botaoYt.onclick = () => { transcricaoArquivo = null; GM_setValue('pf-yt-fixa', String(Date.now())); atualizarFonte(); status('Legenda YT escolhida por 12 h: vídeo que não está na pasta vai direto para a legenda do YouTube, sem parar. Para voltar ao normal, clique em Pasta.'); };
     const mostrarArquivo = () => atualizarFonte();
     botaoArquivo.onclick = () => { entradaArquivo.value = ''; entradaArquivo.click(); };
     entradaArquivo.onchange = () => {
