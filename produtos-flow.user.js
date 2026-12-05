@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Produtos Flow — marcar produtos no YouTube Studio
 // @namespace    produtos-flow.cortes
-// @version      1.22.4
+// @version      1.22.5
 // @description  Escolhe produtos ligados ao convidado e ao assunto do corte, marca no Studio, distribui os tempos e PARA para conferência humana. Não salva nada sozinho. Sem IA.
 // @match        https://studio.youtube.com/*
 // @grant        GM_xmlhttpRequest
@@ -35,7 +35,7 @@
 
 (function () {
   'use strict';
-  const VERSAO = '1.22.4';
+  const VERSAO = '1.22.5';
 
   // ====================================================================================
   //  LISTAS — para acrescentar convidado ou tema, copie um bloco e troque os textos.
@@ -1022,15 +1022,14 @@
     'brasil brasileiro brasileira brasileiros natal supremo republica congresso senado camara deus igreja flow podcast igor monark').split(' '));
   function planoDeBuscas(det, coringas) {
     const fila = [];
-    // o que a pessoa digitou em "Assunto do corte" vem antes de tudo
-    // jogo ou videogame digitado (GTA 6, PlayStation 5, Xbox): busca o produto, não "livro GTA 6"
-    const ehDeGame = d => JOGOS.some(j => j.chaves.some(k => tem(d, k))) || /\b(playstation|play [345]|ps[345]|xbox|nintendo|console|videogame|video game)\b/.test(norm(d));
+    // o que a pessoa digitou em "Assunto do corte" vem antes de tudo, e é buscado DO JEITO QUE ESTÁ:
+    // "palmilha ortopédica" não vira "livro palmilha ortopédica". Quem quer livro escreve "livro ..." na caixa.
     for (const d of det.dicas || []) {
-      const fortes = palavrasFortes(d);
+      const fortes = palavrasFortes(d); // "livro" já sai daqui (FRACAS)
       if (!fortes.length) continue;
+      const pedeLivro = /^livros?\b/.test(norm(d));
       const ex = fortes.map(w => [w.length > 4 ? w.slice(0, w.length - 1) + '*' : w]);
-      if (!ehDeGame(d)) fila.push({ busca: 'livro ' + d, exige: ex, recusa: RECUSA_LIVRO, origem: 'citado', rotulo: 'assunto digitado', chaves: fortes });
-      fila.push({ busca: d, exige: ex, recusa: ['adesivo', 'capinha', 'case', 'pelicula'], origem: 'citado', rotulo: 'assunto digitado', chaves: fortes });
+      fila.push({ busca: d, exige: ex, recusa: pedeLivro ? RECUSA_LIVRO : ['adesivo', 'capinha', 'case', 'pelicula'], origem: 'citado', rotulo: 'assunto digitado', chaves: fortes });
     }
     // produtos que vocês já aprovaram neste episódio / convidado / assunto
     for (const a of det.aprovados || []) {
@@ -1097,7 +1096,9 @@
       }
     }
     // palavras do título do corte (ex.: "trânsito", "lasanha", "6x1") — o assunto do corte manda
-    for (const w of (det.falaTexto && (det.fala || []).length) ? [] : (det.palavras || [])) {
+    // (palavra que a pessoa digitou já foi buscada lá em cima do jeito que ela escreveu: não vira "livro mochila" aqui)
+    const digitadas = new Set((det.dicas || []).flatMap(d => palavrasFortes(d)));
+    for (const w of ((det.falaTexto && (det.fala || []).length) ? [] : (det.palavras || [])).filter(w => !digitadas.has(norm(w)))) {
       const ex = [[w.length > 4 ? w.slice(0, Math.max(4, w.length - 2)) + '*' : w]];
       fila.push({ busca: 'livro ' + w, exige: ex, recusa: RECUSA_LIVRO, origem: 'titulo', rotulo: 'título do corte', chaves: [w] });
       fila.push({ busca: w, exige: ex, recusa: ['adesivo', 'capinha', 'case', 'pelicula'], origem: 'titulo', rotulo: 'título do corte', chaves: [w] });
@@ -2841,7 +2842,7 @@
     const alvo = el('input', { type: 'number', id: 'pf-alvo', min: '1', max: '30' }); alvo.value = cfg.alvo;
     const autoCx = el('input', { type: 'checkbox', id: 'pf-auto' }); autoCx.checked = cfg.auto;
     const notasCx = el('input', { type: 'checkbox', id: 'pf-notas-cx' }); notasCx.checked = GM_getValue('notas', true) !== false;
-    const dica = el('input', { type: 'text', id: 'pf-dica', placeholder: 'Assunto do corte (opcional): economia, juros', title: 'Palavras do assunto, separadas por vírgula. Vêm antes de tudo na busca.', style: 'width:100%;margin-top:10px' });
+    const dica = el('input', { type: 'text', id: 'pf-dica', placeholder: 'Assunto do corte (opcional): mochila, livro O Capital', title: 'Palavras separadas por vírgula. Vêm antes de tudo e são buscadas do jeito que você escreveu (para livro, escreva "livro ...").', style: 'width:100%;margin-top:10px' });
     if (!cfg.dica) cfg.dica = dicaGuardada();
     dica.value = cfg.dica;
     campoDigitavel(dica, 'Assunto do corte (palavras separadas por vírgula):', v => { cfg.dica = v; guardarDica(v); });
