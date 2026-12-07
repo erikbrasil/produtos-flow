@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Produtos Flow — marcar produtos no YouTube Studio
 // @namespace    produtos-flow.cortes
-// @version      1.23.2
+// @version      1.23.3
 // @description  Escolhe produtos ligados ao convidado e ao assunto do corte, marca no Studio, distribui os tempos e PARA para conferência humana. Não salva nada sozinho. Sem IA.
 // @match        https://studio.youtube.com/*
 // @grant        GM_xmlhttpRequest
@@ -35,7 +35,7 @@
 
 (function () {
   'use strict';
-  const VERSAO = '1.23.2';
+  const VERSAO = '1.23.3';
 
   // ====================================================================================
   //  LISTAS — para acrescentar convidado ou tema, copie um bloco e troque os textos.
@@ -1487,7 +1487,7 @@
   }
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { pedidoDaLista, numeroBR, lerLinhasVendas, juntarVendas, vendaDoProduto, buscaDoNome, vendidosQueValem, coringasDeVenda, urlVendas, pontosVenda, planoQueCabe, planoNosLivres, ehNomeProprio,pastaDoEndereco, itensDaListagem, urlDoEndereco, versaoMaior, aprovadosQueValem, acharTranscricaoNaPasta, conferirDuracao, pedidoChatGPT, lerRespostaChatGPT, lerArquivoTranscricao, nomesNoCorte, planoPorFala, assuntosDaFala, expressoesDaFala, semPropaganda, MAPA_FALA, livrosCitados, momentoNaFala, atribuirTrechos, palavrasDaFala, frequencia, palavrasDoTitulo, produtosParaCobrir, cobertura, ehPessoa, repetido, CITADOS, CORINGAS_PADRAO, norm, tem, detectar, planoDeBuscas, aceita, escolher, planoDeTempos, linkEpisodio, nomeDoEpisodio, nomesDoEpisodio, titulo1, limparDescricao, lerExtras, CONVIDADOS, TEMAS, INDISPONIVEL };
+    module.exports = { nomesDoTeste, semOsDoTeste, pedidoDaLista, numeroBR, lerLinhasVendas, juntarVendas, vendaDoProduto, buscaDoNome, vendidosQueValem, coringasDeVenda, urlVendas, pontosVenda, planoQueCabe, planoNosLivres, ehNomeProprio,pastaDoEndereco, itensDaListagem, urlDoEndereco, versaoMaior, aprovadosQueValem, acharTranscricaoNaPasta, conferirDuracao, pedidoChatGPT, lerRespostaChatGPT, lerArquivoTranscricao, nomesNoCorte, planoPorFala, assuntosDaFala, expressoesDaFala, semPropaganda, MAPA_FALA, livrosCitados, momentoNaFala, atribuirTrechos, palavrasDaFala, frequencia, palavrasDoTitulo, produtosParaCobrir, cobertura, ehPessoa, repetido, CITADOS, CORINGAS_PADRAO, norm, tem, detectar, planoDeBuscas, aceita, escolher, planoDeTempos, linkEpisodio, nomeDoEpisodio, nomesDoEpisodio, titulo1, limparDescricao, lerExtras, CONVIDADOS, TEMAS, INDISPONIVEL };
     return;
   }
 
@@ -1687,7 +1687,9 @@
   async function buscarComCache(painel, q) {
     const chave = 'busca:' + norm(q.busca);
     let linhas = null, guardada = false;
-    try { const g = JSON.parse(GM_getValue(chave, '') || 'null'); if (g && Date.now() - g.t < VALIDADE_BUSCA) { linhas = g.linhas; guardada = true; } } catch {}
+    // "🧹 Do zero" (1.23.3) apaga a memória de buscas: o que foi guardado antes dele não vale mais
+    const zeradas = Number(GM_getValue('pf-buscas-zeradas', '') || 0);
+    try { const g = JSON.parse(GM_getValue(chave, '') || 'null'); if (g && Date.now() - g.t < VALIDADE_BUSCA && g.t > zeradas) { linhas = g.linhas; guardada = true; } } catch {}
     if (!linhas) {
       registrar('Buscando: ' + q.busca);
       const vivas = await buscar(painel, q.busca);
@@ -1992,6 +1994,7 @@
       }
     }
     ultimosEscolhidos = marcados;
+    guardarMarcadosDoVideo(idDoVideo() || chaveDoVideo(), marcados.map(p => p.nome)); // para o "🧹 Do zero" saber o que tirar
     guardarRecentes(marcados.map(p => p.nome));
     // coringa não é "aprovado para este assunto": não entra no aprendizado
     try { guardarAprovados(previa.chaves, marcados.filter(p => p.origem !== 'coringa')); } catch {}
@@ -2382,6 +2385,64 @@
     let lista = []; try { lista = JSON.parse(GM_getValue('recentes', '[]')); } catch {}
     lista = [...nomes.map(n => ({ n, t: Date.now() })), ...lista.filter(x => !nomes.some(n => repetido(n, x.n)))].slice(0, 60);
     GM_setValue('recentes', JSON.stringify(lista));
+  }
+
+  // ===== 🧹 DO ZERO (1.23.3): o vídeo aberto volta a ser como se o script nunca tivesse rodado nele =====
+  // Erik 07/12, antes de mostrar para a empresa: depois de um teste, o vídeo já vinha com a legenda lida, as buscas
+  // guardadas (sem procurar de novo na tela) e os produtos do teste indo para o fim da fila.
+  // NÃO mexe no Studio: produto que já foi SALVO no vídeo continua lá.
+  function guardarMarcadosDoVideo(id, nomes) {
+    if (!id || !nomes.length) return;
+    try {
+      const m = JSON.parse(GM_getValue('pf-marcados', '') || '{}'), agora = Date.now();
+      const velho = m[id] && agora - m[id].t < 12 * 3600000 ? m[id] : null;
+      m[id] = { t: velho ? velho.t : agora, nomes: [...new Set([...(velho ? velho.nomes : []), ...nomes])].slice(0, 40) };
+      const ks = Object.keys(m).sort((a, b) => m[b].t - m[a].t); for (const k of ks.slice(60)) delete m[k];
+      GM_setValue('pf-marcados', JSON.stringify(m));
+    } catch {}
+  }
+  // quais produtos foram do teste neste vídeo, e desde quando
+  function nomesDoTeste(registro, recentes, tLegenda, agora = Date.now()) {
+    if (registro && registro.nomes && registro.nomes.length) return { nomes: registro.nomes, desde: registro.t - 60000 };
+    // vídeo testado antes da 1.23.3 (sem registro): o que foi marcado depois que a legenda DELE foi lida (até 12 h)
+    if (tLegenda && agora - tLegenda < 12 * 3600000) return { nomes: (recentes || []).filter(x => x.t >= tLegenda).map(x => x.n), desde: tLegenda };
+    return { nomes: [], desde: agora };
+  }
+  // tira esses produtos da lista "usados nos últimos cortes" e do aprendizado (só o que foi gravado desde o teste)
+  function semOsDoTeste(recentes, aprovados, nomes, desde) {
+    const doTeste = (nome, t) => (t || 0) >= desde && nomes.some(n => repetido(n, nome));
+    const rec = (recentes || []).filter(x => !doTeste(x.n, x.t));
+    const apr = {}; let tiradosApr = 0;
+    for (const [k, lista] of Object.entries(aprovados || {})) {
+      const l = (lista || []).filter(x => !doTeste(x.nome, x.t)); tiradosApr += (lista || []).length - l.length;
+      if (l.length) apr[k] = l;
+    }
+    return { recentes: rec, aprovados: apr, tiradosRec: (recentes || []).length - rec.length, tiradosApr };
+  }
+  function zerarVideo() {
+    if (ocupado) { status('Espere terminar o que está rodando (ou clique em Parar) e clique em 🧹 Do zero de novo.'); return; }
+    const id = idDoVideo() || chaveDoVideo();
+    if (!/^[A-Za-z0-9_-]{11}$/.test(id || '')) { status('Abra o vídeo (Detalhes) primeiro: o "Do zero" vale só para o vídeo aberto.'); return; }
+    if (!confirm('Começar ESTE vídeo do zero?\n\nO Produtos Flow esquece o que fez neste vídeo: a legenda que leu, as buscas guardadas, as palavras digitadas e os produtos marcados no teste (voltam a contar como novos).\n\nNo Studio nada muda: produto que você já SALVOU no vídeo continua lá.\n\nDepois eu recarrego a página.')) return;
+    let tLeg = 0; try { const g = JSON.parse(GM_getValue('legenda:' + id, '') || 'null'); tLeg = (g && g.t) || 0; } catch {}
+    let marcados = {}, rec = [], apr = {};
+    try { marcados = JSON.parse(GM_getValue('pf-marcados', '') || '{}'); } catch {}
+    try { rec = JSON.parse(GM_getValue('recentes', '[]')); } catch {}
+    try { apr = JSON.parse(GM_getValue('aprovados', '{}')); } catch {}
+    const teste = nomesDoTeste(marcados[id], rec, tLeg);
+    const r = semOsDoTeste(rec, apr, teste.nomes, teste.desde);
+    GM_setValue('recentes', JSON.stringify(r.recentes));
+    GM_setValue('aprovados', JSON.stringify(r.aprovados));
+    delete marcados[id]; GM_setValue('pf-marcados', JSON.stringify(marcados));
+    GM_setValue('legenda:' + id, ''); GM_setValue('fala:' + id, '');
+    GM_setValue('pf-buscas-zeradas', String(Date.now()));
+    if (legendaFalhou(id)) GM_setValue('pf-legenda-falhou', '');
+    if (GM_getValue('pf-forcar-legenda', '') === id) GM_setValue('pf-forcar-legenda', '');
+    if (autoDoVideo(id)) GM_setValue('pf-auto-id', ''); // não começa sozinho depois de recarregar: você clica em INICIAR
+    cfg.dica = ''; guardarDica(''); const d = document.getElementById('pf-dica'); if (d) d.value = '';
+    registrar('Do zero: esqueci a legenda, as buscas guardadas, as palavras digitadas e ' + teste.nomes.length + ' produto(s) do teste deste vídeo (' + r.tiradosRec + ' da lista de recentes, ' + r.tiradosApr + ' do aprendizado).');
+    status('Pronto: este vídeo está do zero. Recarregando a página…');
+    setTimeout(() => location.reload(), 1500);
   }
   // ===== Pasta das transcrições (escolhida uma vez; guardada no navegador) =====
   // O Tampermonkey pode rodar o script num "mundo" separado da página. A pasta é escolhida e guardada no
@@ -2849,7 +2910,7 @@
   .pf-card.on .pf-ck{background:#0a84ff;border-color:#0a84ff;color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.45)}
   .pf-nome{font-size:13px;line-height:1.3}
   .pf-sub{font-size:11.5px;color:rgba(235,235,245,.6)}
-  .pf-rodape{display:flex;justify-content:center;gap:16px;margin-top:4px;font-size:12px}
+  .pf-rodape{display:flex;flex-wrap:wrap;justify-content:center;gap:2px 10px;margin-top:4px;font-size:12px}
   .pf-rodape button{background:none;border:0;color:rgba(235,235,245,.7);cursor:pointer;font:inherit;padding:4px}
   .pf-rodape button:hover{color:#fff}
   .pf-foto{width:36px;height:46px;border-radius:8px;flex:none;overflow:hidden;background:linear-gradient(160deg,rgba(255,255,255,.28),rgba(255,255,255,.10));box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
@@ -3241,6 +3302,7 @@
     marca.append(icone, el('div', {}, el('div', {}, 'Produtos Flow ', el('small', {}, 'v' + VERSAO)), el('div', { class: 'pf-pensa' }, 'procurando produtos…')));
     const verDetalhes = el('button', { id: 'pf-ver-detalhes' }, '☰ Detalhes');
     const avisarRod = el('button', { id: 'pf-avisar-rod' }, '⚑ Avisar erro');
+    const zerarRod = el('button', { id: 'pf-zerar-rod', title: 'Esquece o que o script fez NESTE vídeo (legenda lida, buscas guardadas, produtos do teste) e recarrega a página. Não mexe no Studio.', onclick: () => zerarVideo() }, '🧹 Do zero');
     const vendasRod = el('button', { id: 'pf-vendas-rod', title: 'Lê nas Análises do Studio o que vende no canal (só leitura). Depois, produto que vende passa na frente. Clique 1 vez por semana.', onclick: () => { if (ocupado) { status('Espere terminar o que está rodando.'); return; } abrirVendas(); } }, '📈 Vendas');
     const camadaNotas = el('div', { class: 'pf-notas', 'aria-hidden': 'true' });
     const painel = el('div', { id: 'pf-painel' },
@@ -3274,7 +3336,7 @@
           el('div', { style: 'color:rgba(235,235,245,.6);margin:4px 0' }, 'Uma busca por linha. Entram por último, só para completar a quantidade.'),
           coringas, salvarCoringas)),
       el('section', { id: 'pf-registro', style: 'display:none' }, el('h4', {}, 'Registro'), el('div', { id: 'pf-log' })),
-      el('div', { class: 'pf-rodape' }, avisarRod, copiar, vendasRod, verDetalhes));
+      el('div', { class: 'pf-rodape' }, avisarRod, copiar, vendasRod, zerarRod, verDetalhes));
     engrenagem.onclick = () => { const a = document.getElementById('pf-ajustes'); a.style.display = a.style.display === 'none' ? 'block' : 'none'; };
     verDetalhes.onclick = () => { const r = document.getElementById('pf-registro'); r.style.display = r.style.display === 'none' ? 'block' : 'none'; };
     avisarRod.onclick = () => abrirAviso();
