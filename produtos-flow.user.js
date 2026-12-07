@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Produtos Flow — marcar produtos no YouTube Studio
 // @namespace    produtos-flow.cortes
-// @version      1.23.1
+// @version      1.23.2
 // @description  Escolhe produtos ligados ao convidado e ao assunto do corte, marca no Studio, distribui os tempos e PARA para conferência humana. Não salva nada sozinho. Sem IA.
 // @match        https://studio.youtube.com/*
 // @grant        GM_xmlhttpRequest
@@ -35,7 +35,7 @@
 
 (function () {
   'use strict';
-  const VERSAO = '1.23.1';
+  const VERSAO = '1.23.2';
 
   // ====================================================================================
   //  LISTAS — para acrescentar convidado ou tema, copie um bloco e troque os textos.
@@ -198,14 +198,30 @@
         ['Livro stand up comedy', [['livro'], ['stand up', 'comedia', 'humor']]],
       ],
     },
+    // 1.23.2: antes era só drift/JDM. Corte sobre COMPRAR carro (Tiago TCAR, 07/12) só achou "Miniatura carro":
+    // agora tem marca falada (miniatura/livro) e acessório de carro que todo mundo compra. Só entra o que foi FALADO
+    // (as buscas de acessório têm "carro" no nome de propósito: valem quando o corte fala de carro).
     'carros': {
-      nome: 'Carros / Drift',
-      chaves: ['carro*', 'drift*', 'jdm', 'motor*', 'turbo', 'tuning', 'corrida*', 'pista', 'piloto*', 'f1', 'formula 1', 'automobil*', 'drifter*', 'racha', 'transito', 'kart', 'nissan', 'toyota', 'honda', 'supra', 'skyline'],
+      nome: 'Carros',
+      chaves: ['carro*', 'drift*', 'jdm', 'motor*', 'turbo', 'tuning', 'corrida*', 'pista', 'piloto*', 'f1', 'formula 1', 'automobil*', 'drifter*', 'racha', 'transito', 'kart', 'nissan', 'toyota', 'honda', 'supra', 'skyline',
+        'ferrari', 'porsche', 'lamborghini', 'mercedes', 'bmw', 'audi', 'mclaren', 'bugatti', 'veiculo*', 'concessionaria*', 'automove*', 'automotiv*', 'suv', 'picape*', 'caminhonete*'],
       buscas: [
         ['Hot Wheels JDM', [['hot wheels'], ['jdm', 'nissan', 'toyota', 'honda', 'mazda', 'subaru', 'mitsubishi', 'skyline', 'supra', 'japan*']]],
         ['Hot Wheels Nissan Skyline', [['hot wheels', 'miniatura'], ['skyline', 'nissan', 'gtr', 'gt r']]],
         ['Miniatura Toyota Supra', [['miniatura', 'hot wheels', 'escala'], ['supra', 'toyota']]],
+        ['Miniatura Ferrari', [['miniatura', 'hot wheels', 'escala', 'bburago', 'burago', 'maisto'], ['ferrari']], ['adesivo', 'chaveiro']],
+        ['Miniatura Porsche', [['miniatura', 'hot wheels', 'escala', 'bburago', 'burago', 'maisto'], ['porsche']], ['adesivo', 'chaveiro']],
+        ['Miniatura Lamborghini', [['miniatura', 'hot wheels', 'escala', 'bburago', 'burago', 'maisto'], ['lamborghini']], ['adesivo', 'chaveiro']],
+        ['Miniatura Mercedes', [['miniatura', 'hot wheels', 'escala', 'bburago', 'burago', 'maisto'], ['mercedes']], ['adesivo', 'chaveiro']],
+        ['Miniatura BMW', [['miniatura', 'hot wheels', 'escala', 'bburago', 'burago', 'maisto'], ['bmw']], ['adesivo', 'chaveiro']],
+        ['Livro Ferrari', [['livro'], ['ferrari']]],
         ['Miniatura carro escala 1/24', [['miniatura'], ['carro*', 'escala']]],
+        ['Aspirador de pó portátil para carro', [['aspirador'], ['carro*', 'automotiv*', 'veicular', 'portatil']]],
+        ['Suporte de celular para carro', [['suporte'], ['carro*', 'veicular', 'automotiv*']], ['moto', 'bicicleta', 'bike']],
+        ['Câmera veicular para carro', [['camera', 'dashcam'], ['veicular', 'carro*', 'automotiv*']]],
+        ['Compressor de ar portátil para carro', [['compressor', 'calibrador', 'enchedor'], ['pneu*', 'carro*', 'automotiv*', 'portatil']]],
+        ['Kit limpeza automotiva para carro', [['limpeza', 'lavagem', 'cera', 'shampoo', 'polimento'], ['automotiv*', 'carro*', 'veicular']]],
+        ['Carregador veicular para carro', [['carregador'], ['veicular', 'carro*', 'automotiv*']]],
         ['Lego Speed Champions', [['lego'], ['speed', 'carro*']]],
         ['Volante gamer', [['volante'], ['gamer', 'ps5', 'pc', 'xbox', 'logitech', 'thrustmaster']]],
       ],
@@ -232,7 +248,8 @@
     },
     'musica': {
       nome: 'Música',
-      chaves: ['musica*', 'musico*', 'banda*', 'rock', 'metal', 'heavy metal', 'guitarra*', 'guitarrista*', 'violao', 'cantor*', 'cantora*', 'disco*', 'album', 'turne', 'angra', 'vocalista', 'show', 'compositor*', 'baterista*', 'baixista*'],
+      // 1.23.2: sem "show" ("show de bola") e "disco" inteiro (o "disco*" pegava "discordo"): num papo de carro viravam "assunto música"
+      chaves: ['musica*', 'musico*', 'banda*', 'rock', 'metal', 'heavy metal', 'guitarra*', 'guitarrista*', 'violao', 'cantor*', 'cantora*', 'disco', 'discos', 'album', 'turne', 'angra', 'vocalista', 'compositor*', 'baterista*', 'baixista*'],
       buscas: [
         ['Corda guitarra', [['corda*', 'encordoamento'], ['guitarra']]],
         ['Corda violão', [['corda*', 'encordoamento'], ['violao']]],
@@ -716,7 +733,8 @@
       pontos += Math.min(6, naFala);
       const noTitulo = contar(titulo || '', t.chaves) > 0;
       const doCorte = noTitulo || naFala >= 3;
-      if (pontos >= 1) temas.push({ id, nome: t.nome, pontos: pontos + (doCorte ? 10 : 0), doCorte, naFala, noTitulo });
+      // fora = pontos que NÃO vêm da fala (título, episódio, tags, Wikipédia, convidado)
+      if (pontos >= 1) temas.push({ id, nome: t.nome, pontos: pontos + (doCorte ? 10 : 0), doCorte, naFala, noTitulo, fora: pontos - Math.min(6, naFala) });
     }
     // com a fala do corte: assunto que aparece bem menos que o principal não é assunto do corte
     // (um papo de nutrição que fala "governo" 3 vezes não vira corte de política)
@@ -727,10 +745,14 @@
     temas.sort((a, b) => b.pontos - a.pontos);
     // se o corte tem assunto claro, os assuntos fracos (só do episódio) ficam de fora
     temas.forEach(t => { if (t.doCorte) t.pontos -= 10; });
-    const forte = temas.filter(t => t.pontos >= 2 || t.doCorte);
+    // assunto que NÃO é do corte só vale se vier do episódio (título, tags, convidado…), não de 1–2 palavras soltas
+    // na fala: "show" + "discordo" viraram "música" (→ "Ricardinho Acf vinil") e "mundo" + "bola" viraram
+    // "futebol" (→ "Álbum Copa do Mundo") num corte sobre comprar carro (07/12)
+    const forte = temas.filter(t => t.doCorte || t.fora >= 2);
+    if (!forte.length) for (const t of temas) if (t.fora >= 1) forte.push(t);
     const nomesConv = convidados.flatMap(c => [...(c.apelidos || []), norm(c.nome)]).join(' ').split(' ');
     const nomesCit = citados.flatMap(c => [...c.apelidos, ...(c.curtos || [])]).join(' ').split(' ');
-    const temasFinais = (forte.length ? forte : temas).slice(0, 3);
+    const temasFinais = forte.slice(0, 3);
     const jaNoAssunto = w => temasFinais.some(t => temAlgum(w, TEMAS[t.id].chaves));
     // com legenda, as palavras mais faladas valem sozinhas (judeu, judaísmo, israel), mesmo que já sejam de um assunto
     const fala = falaLimpa ? palavrasDaFala(falaLimpa, [...nomesConv, ...nomesCit]) : [];
@@ -1171,7 +1193,8 @@
         fila.push({ busca: b, exige: exige.length ? exige : [c.exige], recusa: [], origem: 'convidado', rotulo: c.nome, chaves: c.apelidos });
       }
       const buscasConv = [...c.buscas];
-      if (c.desconhecido && det.temas.some(t => t.id === 'musica')) buscasConv.push(c.nome + ' CD', c.nome + ' vinil');
+      // CD/vinil do convidado só quando o CORTE é de música (corte de carro buscou "Ricardinho Acf vinil", 07/12)
+      if (c.desconhecido && det.temas.some(t => t.id === 'musica' && t.doCorte)) buscasConv.push(c.nome + ' CD', c.nome + ' vinil');
       if (umaPalavra(c) && !chavesAssunto.length && !c.produtoProprio) continue; // sem assunto não dá para separar dos xarás
       for (const b of buscasConv) {
         // convidado extra: o produto precisa ter o nome dele OU todas as palavras da busca
