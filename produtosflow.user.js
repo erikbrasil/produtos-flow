@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Produtos Flow — marcar produtos no YouTube Studio
 // @namespace    produtos-flow.cortes
-// @version      1.23.3
+// @version      1.23.4
 // @description  Escolhe produtos ligados ao convidado e ao assunto do corte, marca no Studio, distribui os tempos e PARA para conferência humana. Não salva nada sozinho. Sem IA.
 // @match        https://studio.youtube.com/*
 // @grant        GM_xmlhttpRequest
@@ -35,7 +35,7 @@
 
 (function () {
   'use strict';
-  const VERSAO = '1.23.3';
+  const VERSAO = '1.23.4';
 
   // ====================================================================================
   //  LISTAS — para acrescentar convidado ou tema, copie um bloco e troque os textos.
@@ -1498,6 +1498,8 @@
   const cfg = {
     alvo: Number(GM_getValue('alvo', 10)) || 10,
     auto: GM_getValue('auto', true) !== false,
+    // 1.23.4: vídeo aberto pela lista começa sozinho? (Erik 07/12: desliga para mostrar o INICIAR numa apresentação)
+    autoLista: GM_getValue('auto-lista', true) !== false,
     maximo: Number(GM_getValue('maximo', 15)) || 15,
     minimo: Number(GM_getValue('minimo', 5)) || 5,
     extras: String(GM_getValue('extras', '')),
@@ -2438,7 +2440,12 @@
     GM_setValue('pf-buscas-zeradas', String(Date.now()));
     if (legendaFalhou(id)) GM_setValue('pf-legenda-falhou', '');
     if (GM_getValue('pf-forcar-legenda', '') === id) GM_setValue('pf-forcar-legenda', '');
-    if (autoDoVideo(id)) GM_setValue('pf-auto-id', ''); // não começa sozinho depois de recarregar: você clica em INICIAR
+    // não começa sozinho depois de recarregar: você clica em INICIAR
+    // (1.23.4: tira também o nome "pf-studio" da aba da lista, senão o F5 dela pedia o automático de novo)
+    if (autoDoVideo(id)) GM_setValue('pf-auto-id', '');
+    GM_setValue('pf-auto', '');
+    try { if (typeof unsafeWindow !== 'undefined' && unsafeWindow) unsafeWindow.name = ''; } catch {}
+    try { window.name = ''; } catch {}
     cfg.dica = ''; guardarDica(''); const d = document.getElementById('pf-dica'); if (d) d.value = '';
     registrar('Do zero: esqueci a legenda, as buscas guardadas, as palavras digitadas e ' + teste.nomes.length + ' produto(s) do teste deste vídeo (' + r.tiradosRec + ' da lista de recentes, ' + r.tiradosApr + ' do aprendizado).');
     status('Pronto: este vídeo está do zero. Recarregando a página…');
@@ -3202,6 +3209,7 @@
     const engrenagem = el('button', { class: 'pf-bolinha', id: 'pf-engrenagem', title: 'Ajustes' }, '⚙');
     const alvo = el('input', { type: 'number', id: 'pf-alvo', min: '1', max: '30' }); alvo.value = cfg.alvo;
     const autoCx = el('input', { type: 'checkbox', id: 'pf-auto' }); autoCx.checked = cfg.auto;
+    const autoListaCx = el('input', { type: 'checkbox', id: 'pf-auto-lista' }); autoListaCx.checked = cfg.autoLista;
     const notasCx = el('input', { type: 'checkbox', id: 'pf-notas-cx' }); notasCx.checked = GM_getValue('notas', true) !== false;
     const dica = el('input', { type: 'text', id: 'pf-dica', placeholder: 'Assunto do corte (opcional): mochila, livro O Capital', title: 'Palavras separadas por vírgula. Vêm antes de tudo e são buscadas do jeito que você escreveu (para livro, escreva "livro ...").', style: 'width:100%;margin-top:10px' });
     if (!cfg.dica) cfg.dica = dicaGuardada();
@@ -3323,6 +3331,7 @@
       el('section', { id: 'pf-ajustes', style: 'display:none' },
         el('h4', {}, 'Ajustes'),
         el('label', {}, autoCx, ' Automático (cobrir o vídeo todo)'), el('br'),
+        el('label', { title: 'Desligado: o vídeo aberto pela lista "Produtos do Erik" espera você clicar em ▶ INICIAR (bom para mostrar o passo a passo).' }, autoListaCx, ' Começar sozinho quando abro pela lista'), el('br'),
         el('label', {}, notasCx, ' Notinhas no fundo do painel'), el('br'),
         el('label', {}, 'Quantos (manual) ', alvo),
         el('label', {}, 'Máximo ', maximo),
@@ -3349,6 +3358,11 @@
     for (const tipo of ['keydown', 'keyup', 'keypress']) painel.addEventListener(tipo, e => e.stopPropagation());
     fechar.onclick = () => { painel.classList.remove('aberto'); document.documentElement.removeAttribute('data-produtos-flow-aberto'); };
     autoCx.onchange = () => { cfg.auto = autoCx.checked; GM_setValue('auto', cfg.auto); };
+    autoListaCx.onchange = () => {
+      cfg.autoLista = autoListaCx.checked; GM_setValue('auto-lista', cfg.autoLista);
+      if (!cfg.autoLista) { GM_setValue('pf-auto', ''); GM_setValue('pf-auto-id', ''); } // pedido já guardado também não começa mais
+      status(cfg.autoLista ? 'Vídeo aberto pela lista volta a começar sozinho.' : 'Pronto: vídeo aberto pela lista espera você clicar em ▶ INICIAR.');
+    };
     notasCx.onchange = () => { GM_setValue('notas', notasCx.checked); montarNotas(painel, camadaNotas, notasCx.checked); };
     montarNotas(painel, camadaNotas, notasCx.checked);
     maximo.onchange = e => { cfg.maximo = Math.max(1, Math.min(30, Number(e.target.value) || 10)); GM_setValue('maximo', cfg.maximo); };
@@ -3735,7 +3749,8 @@
     // pela aba só conta se este vídeo ainda não começou sozinho (a volta da página de Idiomas recarrega a mesma aba)
     // (o Studio costuma apagar o nome da aba ao abrir: o que vale mesmo é o endereço)
     const idAuto = idPedido || (idL && nomeAba === 'pf-studio' && !autoDoVideo(idL) ? idL : null);
-    if (idAuto) GM_setValue('pf-auto', JSON.stringify({ id: idAuto, t: Date.now() }));
+    // "Começar sozinho pela lista" desligado nos Ajustes: abre o vídeo e espera você clicar em INICIAR
+    if (idAuto && cfg.autoLista) GM_setValue('pf-auto', JSON.stringify({ id: idAuto, t: Date.now() }));
   } catch {}
   let autoNaLegenda = false;
   let transcricaoArquivo = null; // { id, nome, dados } — arquivo .srt/.txt escolhido para o vídeo aberto
