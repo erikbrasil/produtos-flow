@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Produtos Flow — marcar produtos no YouTube Studio
 // @namespace    produtos-flow.cortes
-// @version      1.23.0
+// @version      1.23.1
 // @description  Escolhe produtos ligados ao convidado e ao assunto do corte, marca no Studio, distribui os tempos e PARA para conferência humana. Não salva nada sozinho. Sem IA.
 // @match        https://studio.youtube.com/*
 // @grant        GM_xmlhttpRequest
@@ -35,7 +35,7 @@
 
 (function () {
   'use strict';
-  const VERSAO = '1.23.0';
+  const VERSAO = '1.23.1';
 
   // ====================================================================================
   //  LISTAS — para acrescentar convidado ou tema, copie um bloco e troque os textos.
@@ -52,8 +52,30 @@
     { nome: 'Gilmar Mendes', apelidos: ['gilmar mendes', 'gilmar'], buscas: ['Gilmar Mendes livro'], exige: ['gilmar mendes'] },
     { nome: 'Luís Roberto Barroso', apelidos: ['luis roberto barroso', 'barroso'], buscas: ['Luís Roberto Barroso livro'], exige: ['barroso'] },
     { nome: 'Flávio Dino', apelidos: ['flavio dino'], buscas: ['Flávio Dino livro'], exige: ['flavio dino'] },
-    { nome: 'Bolsonaro', apelidos: ['bolsonaro', 'jair bolsonaro'], buscas: ['Bolsonaro livro'], exige: ['bolsonaro'] },
-    { nome: 'Lula', apelidos: ['lula'], buscas: ['Lula livro biografia'], exige: ['lula'] },
+    // POLÍTICOS (eleições 2026): livro e camiseta (e o filme, quando existe). Contam se estão no título OU se são
+    // falados 2+ vezes no corte. Nome curto ("Flávio", "Eduardo", "Michelle") só conta se "Bolsonaro" também for falado
+    // (antes "Flávio" sozinho virava "livro flavio" e trazia "Guerra dos Judeus - Flávio Josefo").
+    { nome: 'Bolsonaro', apelidos: ['bolsonaro', 'jair bolsonaro'], buscas: ['Bolsonaro livro', 'Camiseta Bolsonaro'], exige: ['bolsonaro'] },
+    { nome: 'Lula', apelidos: ['lula'], buscas: ['Lula livro biografia', 'Camiseta Lula', 'Lula o filho do Brasil filme'], exige: ['lula'] },
+    { nome: 'Flávio Bolsonaro', apelidos: ['flavio bolsonaro'], curtos: ['flavio'], junto: ['bolsonaro'], buscas: ['Flávio Bolsonaro livro', 'Camiseta Flávio Bolsonaro'], exige: ['bolsonaro'] },
+    { nome: 'Eduardo Bolsonaro', apelidos: ['eduardo bolsonaro'], curtos: ['eduardo'], junto: ['bolsonaro'], buscas: ['Eduardo Bolsonaro livro', 'Camiseta Eduardo Bolsonaro'], exige: ['bolsonaro'] },
+    { nome: 'Michelle Bolsonaro', apelidos: ['michelle bolsonaro'], curtos: ['michelle'], junto: ['bolsonaro'], buscas: ['Michelle Bolsonaro livro', 'Camiseta Michelle Bolsonaro'], exige: ['bolsonaro'] },
+    { nome: 'Tarcísio de Freitas', apelidos: ['tarcisio de freitas', 'tarcisio'], buscas: ['Tarcísio de Freitas livro', 'Camiseta Tarcísio'], exige: ['tarcisio'] },
+    { nome: 'Ciro Gomes', apelidos: ['ciro gomes', 'ciro'], buscas: ['Ciro Gomes livro', 'Camiseta Ciro Gomes'], exige: ['ciro gomes'] },
+    { nome: 'Ronaldo Caiado', apelidos: ['ronaldo caiado', 'caiado'], buscas: ['Ronaldo Caiado livro', 'Camiseta Caiado'], exige: ['caiado'] },
+    { nome: 'Romeu Zema', apelidos: ['romeu zema', 'zema'], buscas: ['Romeu Zema livro', 'Camiseta Zema'], exige: ['zema'] },
+    { nome: 'Ratinho Júnior', apelidos: ['ratinho junior', 'ratinho jr'], buscas: ['Camiseta Ratinho Junior'], exige: ['ratinho'] },
+    { nome: 'Fernando Haddad', apelidos: ['fernando haddad', 'haddad'], buscas: ['Fernando Haddad livro', 'Camiseta Haddad'], exige: ['haddad'] },
+    { nome: 'Marina Silva', apelidos: ['marina silva'], buscas: ['Marina Silva livro'], exige: ['marina silva'] },
+    { nome: 'Simone Tebet', apelidos: ['simone tebet', 'tebet'], buscas: ['Simone Tebet livro'], exige: ['tebet'] },
+    { nome: 'Pablo Marçal', apelidos: ['pablo marcal', 'marcal'], buscas: ['Pablo Marçal livro', 'Camiseta Pablo Marçal'], exige: ['marcal'] },
+    { nome: 'Guilherme Boulos', apelidos: ['guilherme boulos', 'boulos'], buscas: ['Guilherme Boulos livro', 'Camiseta Boulos'], exige: ['boulos'] },
+    { nome: 'Sergio Moro', apelidos: ['sergio moro'], buscas: ['Sergio Moro livro'], exige: ['sergio moro'] },
+    { nome: 'Nikolas Ferreira', apelidos: ['nikolas ferreira', 'nikolas'], buscas: ['Nikolas Ferreira livro', 'Camiseta Nikolas Ferreira'], exige: ['nikolas'] },
+    { nome: 'Kim Kataguiri', apelidos: ['kim kataguiri', 'kataguiri'], buscas: ['Kim Kataguiri livro'], exige: ['kataguiri'] },
+    { nome: 'Dilma Rousseff', apelidos: ['dilma rousseff', 'dilma'], buscas: ['Dilma Rousseff livro'], exige: ['dilma'] },
+    { nome: 'Geraldo Alckmin', apelidos: ['geraldo alckmin', 'alckmin'], buscas: ['Geraldo Alckmin livro'], exige: ['alckmin'] },
+    { nome: 'Fernando Henrique Cardoso', apelidos: ['fernando henrique cardoso', 'fernando henrique', 'fhc'], buscas: ['Fernando Henrique Cardoso livro'], exige: ['fernando henrique'] },
     { nome: 'Donald Trump', apelidos: ['donald trump', 'trump'], buscas: ['Donald Trump livro'], exige: ['trump'] },
     { nome: 'Elon Musk', apelidos: ['elon musk', 'musk'], buscas: ['Elon Musk biografia livro'], exige: ['musk'] },
     { nome: 'Vladimir Putin', apelidos: ['vladimir putin', 'putin'], buscas: ['Putin livro'], exige: ['putin'] },
@@ -661,8 +683,27 @@
       const apelidos = [...new Set([n, ...nomeCorte.outros.map(norm)])];
       convidados.push({ nome: nomeCorte.nome, apelidos, buscas: [nomeCorte.nome + ' livro', nomeCorte.nome], exige: apelidos, temas: [], pontos: 4, desconhecido: true });
     }
-    // pessoas famosas citadas no título do corte
-    const citados = CITADOS.filter(c => temAlgum(titulo, c.apelidos) && !convidados.some(g => temAlgum(g.nome, c.apelidos)));
+    // pessoas famosas citadas no TÍTULO do corte, ou FALADAS 2+ vezes no corte (até 3 pela fala, as mais faladas primeiro).
+    // Nome curto ("Flávio") só conta se a palavra de "junto" ("Bolsonaro") também for falada.
+    // Conta cada vez que o nome é falado UMA vez só: "Ciro Gomes" não vale 2 (por "ciro gomes" e "ciro"),
+    // e "Flávio Bolsonaro" não conta como o Bolsonaro pai (tira os nomes maiores de OUTRA pessoa que contêm o apelido).
+    const vezesNaFala = c => {
+      if (!falaLimpa) return 0;
+      const nomes = [...c.apelidos];
+      if (c.curtos && (!c.junto || frequencia(falaLimpa, c.junto) > 0)) nomes.push(...c.curtos);
+      const deOutros = CITADOS.filter(o => o !== c).flatMap(o => o.apelidos);
+      let n = 0;
+      for (const a of nomes) {
+        const maiores = deOutros.filter(b => b !== a && !nomes.includes(b) && temAlgum(b, [a]));
+        n = Math.max(n, frequencia(falaLimpa, [a]) - frequencia(falaLimpa, maiores));
+      }
+      return n;
+    };
+    const naoEConvidado = c => !convidados.some(g => temAlgum(g.nome, c.apelidos));
+    const citadosTitulo = CITADOS.filter(c => temAlgum(titulo, c.apelidos) && naoEConvidado(c));
+    const citadosFala = CITADOS.filter(c => !citadosTitulo.includes(c) && naoEConvidado(c)).map(c => ({ c, n: vezesNaFala(c) }))
+      .filter(x => x.n >= 2).sort((a, b) => b.n - a.n).slice(0, 3).map(x => x.c);
+    const citados = [...citadosTitulo, ...citadosFala];
     convidados.sort((a, b) => b.pontos - a.pontos);
     const temas = [];
     for (const [id, t] of Object.entries(TEMAS)) {
@@ -688,7 +729,7 @@
     temas.forEach(t => { if (t.doCorte) t.pontos -= 10; });
     const forte = temas.filter(t => t.pontos >= 2 || t.doCorte);
     const nomesConv = convidados.flatMap(c => [...(c.apelidos || []), norm(c.nome)]).join(' ').split(' ');
-    const nomesCit = citados.flatMap(c => c.apelidos).join(' ').split(' ');
+    const nomesCit = citados.flatMap(c => [...c.apelidos, ...(c.curtos || [])]).join(' ').split(' ');
     const temasFinais = (forte.length ? forte : temas).slice(0, 3);
     const jaNoAssunto = w => temasFinais.some(t => temAlgum(w, TEMAS[t.id].chaves));
     // com legenda, as palavras mais faladas valem sozinhas (judeu, judaísmo, israel), mesmo que já sejam de um assunto
@@ -1020,6 +1061,9 @@
 
   const GENERICAS = new Set(('estado estados governo governos pais paises sistema mercado politica politicas politico politicos sociedade economia populacao regra regras lei leis empresa empresas pessoa pessoas mundo publico publica segundos minuto minutos dias ' +
     'brasil brasileiro brasileira brasileiros natal supremo republica congresso senado camara deus igreja flow podcast igor monark').split(' '));
+  const PRIMEIROS_NOMES = new Set(('flavio eduardo carlos joao jose maria ana paulo pedro lucas marcos rafael felipe gabriel bruno andre ricardo fernando rodrigo daniel ' +
+    'marcelo gustavo tiago thiago mateus matheus michelle marina luiz luis antonio francisco roberto sergio jorge julio julia juliana camila amanda leticia beatriz ' +
+    'vitor victor diego leonardo leandro henrique guilherme vinicius alexandre fabio caio renato renata patricia fernanda mariana larissa').split(' '));
   function planoDeBuscas(det, coringas) {
     const fila = [];
     // o que a pessoa digitou em "Assunto do corte" vem antes de tudo, e é buscado DO JEITO QUE ESTÁ:
@@ -1080,7 +1124,8 @@
       // trazia "Kit de conduíte", brinco de aço e livro de UTI (Erik 02/12). E vale a palavra INTEIRA, sem raiz solta.
       // personagem do jogo citado (Jason e Lucia do GTA 6) não vira "livro jason"/"livro lucia"
       const personagem = w => jogos.some(j => (j.personagens || []).includes(w));
-      for (const w of (det.fala || []).filter(w => !emExpressao(w) && !GENERICAS.has(w) && !personagem(w) && ehNomeProprio(w, det.segsFala)).slice(0, 3)) {
+      // primeiro nome sozinho ("Flávio", "Eduardo") é de muita gente: "livro flavio" trouxe "Guerra dos Judeus - Flávio Josefo"
+      for (const w of (det.fala || []).filter(w => !emExpressao(w) && !GENERICAS.has(w) && !PRIMEIROS_NOMES.has(w) && !personagem(w) && ehNomeProprio(w, det.segsFala)).slice(0, 3)) {
         // só a busca "livro <nome>" (a busca solta pelo nome trazia "Camisa Seleção Brasil", "Árvore de Natal")
         const ex = [[w, w + 's']];
         fila.push({ busca: 'livro ' + w, exige: ex, recusa: RECUSA_LIVRO, origem: 'fala', rotulo: 'palavra mais falada', chaves: [w], tempo: momentoNaFala(det.segsFala || [], [w]) });
@@ -1093,8 +1138,12 @@
     // com a fala do corte em mãos, da lista fixa do assunto só entra o que foi falado (nada de "Terço" num papo sobre judaísmo)
     // palavra INTEIRA (e plural): "príncipe" tem de ser falado; "principal" não conta
     const falada = b => !det.falaTexto || palavrasFortes(b).some(w => frequencia(det.falaTexto, [w, w + 's', w.replace(/ao$/, 'oes')]) > 0);
-    for (const c of det.citados || []) {
-      for (const b of c.buscas) fila.push({ busca: b, exige: [c.exige], recusa: [], origem: 'citado', rotulo: c.nome, chaves: c.apelidos });
+    // pessoas citadas: alternadas (1ª busca de cada pessoa, depois a 2ª…), para não gastar as vagas numa pessoa só
+    const citadosDet = det.citados || [];
+    const maxBuscasCit = Math.max(0, ...citadosDet.map(c => c.buscas.length));
+    for (let i = 0; i < maxBuscasCit; i++) for (const c of citadosDet) {
+      const b = c.buscas[i];
+      if (b) fila.push({ busca: b, exige: [c.exige], recusa: [], origem: 'citado', rotulo: c.nome, chaves: [...c.apelidos, ...(c.curtos || [])] });
     }
     // o ASSUNTO DO CORTE vem antes do convidado
     for (const t of det.temas.filter(t => t.doCorte)) {
@@ -1223,7 +1272,7 @@
       // convidado que É o produto (Vinheteiro → teclado/piano): até 4 vagas, logo no começo
       pega(achados.filter(p => p.origem === 'convidado-produto'), Math.min(alvo, out.length + 4));
       pega(achados.filter(p => p.origem === 'fala'), alvo);      // o que o corte mais fala
-      pega(achados.filter(p => p.origem === 'citado'), Math.min(alvo, out.length + 3));
+      pega(achados.filter(p => p.origem === 'citado'), Math.min(alvo, out.length + 4)); // pessoas citadas (livro, camiseta…)
       pega(achados.filter(p => p.origem === 'tema'), alvo);
       pega(achados.filter(p => p.origem === 'titulo'), alvo);
       pega(achados.filter(p => p.origem === 'tema-ep'), alvo);
@@ -2658,11 +2707,15 @@
   #pf-botao:hover{filter:brightness(1.12)}
   #pf-botao:active{transform:scale(.96)}
   /* ÍCONE: sacola vermelha. Ela pula e o logo Flow (o "produto") pula atrasado, sobe mais e cai depois.
-     Parado: um pulinho a cada 5 s. Trabalhando (.pensando): pula sem parar. */
+     1.23.1 "sacolinha parada" (Erik, enquete 07/12): parada ela NÃO anima (a animação sem fim deixava o Studio lento
+     para digitar no Opera). Só pula com o mouse em cima (já começa pulando: atraso -3.9s) e quando está trabalhando (.pensando). */
   .pf-carro{width:84%;height:84%;display:block;overflow:visible}
-  .pf-carro .pf-corpo{transform-box:view-box;transform-origin:32px 62px;animation:pf-pula 5s cubic-bezier(.3,.7,.4,1) infinite}
-  .pf-carro .pf-cai{transform-box:view-box;transform-origin:32px 44px;animation:pf-pula-logo 5s cubic-bezier(.3,.7,.4,1) infinite}
-  .pf-carro .pf-sombra{transform-box:fill-box;transform-origin:center;animation:pf-sombra 5s ease-in-out infinite}
+  .pf-carro .pf-corpo{transform-box:view-box;transform-origin:32px 62px}
+  .pf-carro .pf-cai{transform-box:view-box;transform-origin:32px 44px}
+  .pf-carro .pf-sombra{transform-box:fill-box;transform-origin:center}
+  #pf-botao:not(.pensando):hover .pf-carro .pf-corpo{animation:pf-pula 5s cubic-bezier(.3,.7,.4,1) -3.9s infinite}
+  #pf-botao:not(.pensando):hover .pf-carro .pf-cai{animation:pf-pula-logo 5s cubic-bezier(.3,.7,.4,1) -3.9s infinite}
+  #pf-botao:not(.pensando):hover .pf-carro .pf-sombra{animation:pf-sombra 5s ease-in-out -3.9s infinite}
   .pensando .pf-carro .pf-corpo{animation:pf-pula2 2.6s cubic-bezier(.3,.7,.4,1) infinite}
   .pensando .pf-carro .pf-cai{animation:pf-pula-logo2 2.6s cubic-bezier(.3,.7,.4,1) infinite}
   .pensando .pf-carro .pf-sombra{animation:pf-sombra2 2.6s ease-in-out infinite}
