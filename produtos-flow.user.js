@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Produtos Flow — marcar produtos no YouTube Studio
 // @namespace    produtos-flow.cortes
-// @version      1.22.7
+// @version      1.22.8
 // @description  Escolhe produtos ligados ao convidado e ao assunto do corte, marca no Studio, distribui os tempos e PARA para conferência humana. Não salva nada sozinho. Sem IA.
 // @match        https://studio.youtube.com/*
 // @grant        GM_xmlhttpRequest
@@ -35,7 +35,7 @@
 
 (function () {
   'use strict';
-  const VERSAO = '1.22.7';
+  const VERSAO = '1.22.8';
 
   // ====================================================================================
   //  LISTAS — para acrescentar convidado ou tema, copie um bloco e troque os textos.
@@ -1309,8 +1309,20 @@
 
   const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
 
+  // MODO AUTOMÁTICO: o vídeo foi aberto por uma lista com "?pf-auto=1"? Devolve o id do vídeo (ou null).
+  // O Studio APAGA o "?pf-auto=1" do endereço logo ao abrir (e um "#" vira outra página, "Ops! Algo deu errado"),
+  // por isso olha também o endereço ORIGINAL da abertura (performance → navigation). F5 / voltar não contam.
+  function pedidoDaLista(atual, original, tipoNav) {
+    const idDe = u => (String(u || '').match(/\/video\/([A-Za-z0-9_-]{11})\/edit/) || [])[1] || null;
+    const temPedido = u => /[?#&]pf-auto\b/.test(String(u || ''));
+    if (temPedido(atual) && idDe(atual)) return idDe(atual);
+    if (tipoNav && tipoNav !== 'navigate') return null;
+    if (temPedido(original) && idDe(original) && (!idDe(atual) || idDe(atual) === idDe(original))) return idDe(original);
+    return null;
+  }
+
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { planoQueCabe, planoNosLivres, ehNomeProprio,pastaDoEndereco, itensDaListagem, urlDoEndereco, versaoMaior, aprovadosQueValem, acharTranscricaoNaPasta, conferirDuracao, pedidoChatGPT, lerRespostaChatGPT, lerArquivoTranscricao, nomesNoCorte, planoPorFala, assuntosDaFala, expressoesDaFala, semPropaganda, MAPA_FALA, livrosCitados, momentoNaFala, atribuirTrechos, palavrasDaFala, frequencia, palavrasDoTitulo, produtosParaCobrir, cobertura, ehPessoa, repetido, CITADOS, CORINGAS_PADRAO, norm, tem, detectar, planoDeBuscas, aceita, escolher, planoDeTempos, linkEpisodio, nomeDoEpisodio, nomesDoEpisodio, titulo1, limparDescricao, lerExtras, CONVIDADOS, TEMAS, INDISPONIVEL };
+    module.exports = { pedidoDaLista, planoQueCabe, planoNosLivres, ehNomeProprio,pastaDoEndereco, itensDaListagem, urlDoEndereco, versaoMaior, aprovadosQueValem, acharTranscricaoNaPasta, conferirDuracao, pedidoChatGPT, lerRespostaChatGPT, lerArquivoTranscricao, nomesNoCorte, planoPorFala, assuntosDaFala, expressoesDaFala, semPropaganda, MAPA_FALA, livrosCitados, momentoNaFala, atribuirTrechos, palavrasDaFala, frequencia, palavrasDoTitulo, produtosParaCobrir, cobertura, ehPessoa, repetido, CITADOS, CORINGAS_PADRAO, norm, tem, detectar, planoDeBuscas, aceita, escolher, planoDeTempos, linkEpisodio, nomeDoEpisodio, nomesDoEpisodio, titulo1, limparDescricao, lerExtras, CONVIDADOS, TEMAS, INDISPONIVEL };
     return;
   }
 
@@ -1457,10 +1469,18 @@
       const aba = umVisivel(todos('[role="tab"]').filter(t => /^Detalhes$/.test((t.textContent || '').trim())));
       if (aba && aba.getAttribute('aria-selected') !== 'true') { aba.click(); await espera(800); }
       let editar = umVisivel(todos('#shopping-toolbar-edit'));
+      const acharEntrada = () => umVisivel(todos('#products-description-button')) ||
+        umVisivel(todos('button, ytcp-button').filter(b => /^(Produtos|Products)$/.test((b.textContent || '').trim())));
+      // a página acabou de abrir (ex.: volta da página de Idiomas): o botão "Produtos" aparece uns segundos depois do título
+      for (let i = 0; i < 60 && !habilitado(editar) && !habilitado(acharEntrada()) && !parar; i++) {
+        if (i === 3) status('Esperando o Studio mostrar o botão "Produtos"…');
+        await espera(250);
+        editar = umVisivel(todos('#shopping-toolbar-edit'));
+      }
+      if (parar) throw Error('Parado por você.');
       if (!habilitado(editar)) {
-        const entrada = umVisivel(todos('#products-description-button')) ||
-          umVisivel(todos('button, ytcp-button').filter(b => /^(Produtos|Products)$/.test((b.textContent || '').trim())));
-        if (!habilitado(entrada)) throw Error('Não achei o botão "Produtos" na aba Detalhes. O canal está com o YouTube Shopping ativo?');
+        const entrada = acharEntrada();
+        if (!habilitado(entrada)) throw Error('Não achei o botão "Produtos" na aba Detalhes (esperei 15 s). O canal está com o YouTube Shopping ativo?');
         entrada.scrollIntoView({ block: 'center' }); entrada.click();
         for (let i = 0; i < 50 && !habilitado(editar = umVisivel(todos('#shopping-toolbar-edit'))); i++) await espera(150);
       }
@@ -2486,7 +2506,7 @@
   // a legenda do YouTube falhou neste vídeo há menos de 30 min? (live/vídeo novo sem legenda ainda)
   // quadrado "Legenda YT" clicado há menos de 12 h (clicar em "Pasta" desfaz)
   function ytFixa() { const t = Number(GM_getValue('pf-yt-fixa', '') || 0); return t > 0 && Date.now() - t < 12 * 3600000; }
-  // MODO AUTOMÁTICO (vídeo aberto por uma lista, link com #pf-auto): começa sozinho, vai direto à legenda do YouTube
+  // MODO AUTOMÁTICO (vídeo aberto por uma lista, link com ?pf-auto=1): começa sozinho, vai direto à legenda do YouTube
   // se a transcrição não estiver na pasta, PARA na prévia para a pessoa conferir e, depois do Marcar, já põe os tempos
   function autoDoVideo(id) { try { const x = JSON.parse(GM_getValue('pf-auto-id', '') || 'null'); return !!(x && id && x.id === id && Date.now() - x.t < 30 * 60000); } catch { return false; } }
   // a volta da página de Idiomas é do próprio script (ele só LEU a legenda, não mudou nada): sem a pergunta "Sair do site?"
@@ -3398,14 +3418,18 @@
   }
 
   // O Studio é uma página que troca de tela sem recarregar: confere de tempos em tempos.
-  // aberto por uma lista (link com #pf-auto, ou na aba "pf-studio" que a lista "Produtos do Erik" usa):
+  // aberto por uma lista (link com ?pf-auto=1, ou na aba "pf-studio" que a lista "Produtos do Erik" usa):
   // guarda o pedido deste vídeo; o laço abaixo começa sozinho quando os Detalhes carregarem
   try {
     const idL = (location.pathname.match(/\/video\/([A-Za-z0-9_-]{11})\/edit/) || [])[1];
     let nomeAba = ''; try { nomeAba = String((typeof unsafeWindow !== 'undefined' && unsafeWindow ? unsafeWindow.name : window.name) || ''); } catch {}
-    const peloLink = /pf-auto/.test(location.hash + location.search);
+    // o Studio apaga o "?pf-auto=1" logo ao abrir: lê também o endereço com que a página foi aberta
+    let nav = null; try { nav = performance.getEntriesByType('navigation')[0] || null; } catch {}
+    const idPedido = pedidoDaLista(location.href, nav && nav.name, nav && nav.type);
     // pela aba só conta se este vídeo ainda não começou sozinho (a volta da página de Idiomas recarrega a mesma aba)
-    if (idL && (peloLink || (nomeAba === 'pf-studio' && !autoDoVideo(idL)))) GM_setValue('pf-auto', JSON.stringify({ id: idL, t: Date.now() }));
+    // (o Studio costuma apagar o nome da aba ao abrir: o que vale mesmo é o endereço)
+    const idAuto = idPedido || (idL && nomeAba === 'pf-studio' && !autoDoVideo(idL) ? idL : null);
+    if (idAuto) GM_setValue('pf-auto', JSON.stringify({ id: idAuto, t: Date.now() }));
   } catch {}
   let autoNaLegenda = false;
   let transcricaoArquivo = null; // { id, nome, dados } — arquivo .srt/.txt escolhido para o vídeo aberto
