@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Produtos Flow — marcar produtos no YouTube Studio
 // @namespace    produtos-flow.cortes
-// @version      1.22.6
+// @version      1.22.7
 // @description  Escolhe produtos ligados ao convidado e ao assunto do corte, marca no Studio, distribui os tempos e PARA para conferência humana. Não salva nada sozinho. Sem IA.
 // @match        https://studio.youtube.com/*
 // @grant        GM_xmlhttpRequest
@@ -35,7 +35,7 @@
 
 (function () {
   'use strict';
-  const VERSAO = '1.22.6';
+  const VERSAO = '1.22.7';
 
   // ====================================================================================
   //  LISTAS — para acrescentar convidado ou tema, copie um bloco e troque os textos.
@@ -1571,6 +1571,7 @@
         GM_setValue('pf-ir-legenda', ''); GM_setValue('pf-continuar', id);
         try { document.querySelectorAll('ytve-captions-editor-modal, tp-yt-paper-dialog').forEach(d => d.style && (d.style.display = 'none')); } catch {}
         await espera(800);
+        semAvisoDeSaida(); // sem o "Sair do site? As alterações podem não ser salvas" (aqui nada foi alterado)
         await irPara('/video/' + id + '/edit');
       };
       registrar('Página de Idiomas: lendo a legenda do corte (não salvo nada)…');
@@ -1628,8 +1629,9 @@
     // (antes o aviso valia uma vez só e o INICIAR seguinte caía no mesmo beco: ia e voltava sem legenda)
     const legendaJaFalhou = !!legendaFalhou(idVideo);
     // "Legenda YT" escolhida no painel (lote de vídeos antigos): não para aqui, vai direto à legenda do YouTube
-    if (!transcricaoArquivo && idVideo && ytFixa()) registrar('Legenda YT escolhida: a transcrição não está na pasta, vou direto à legenda do YouTube.');
-    if (!transcricaoArquivo && idVideo && !ytFixa() && soPalavras !== idVideo && !legendaJaFalhou && GM_getValue('pf-forcar-legenda', '') !== idVideo && !GM_getValue('legenda:' + idVideo, '')) {
+    const direto = ytFixa() || autoDoVideo(idVideo);
+    if (!transcricaoArquivo && idVideo && direto) registrar((ytFixa() ? 'Legenda YT escolhida' : 'Modo automático') + ': a transcrição não está na pasta, vou direto à legenda do YouTube.');
+    if (!transcricaoArquivo && idVideo && !direto && soPalavras !== idVideo && !legendaJaFalhou && GM_getValue('pf-forcar-legenda', '') !== idVideo && !GM_getValue('legenda:' + idVideo, '')) {
       const hp = await lerPasta().catch(() => null);
       if (hp) {
         const base = nomeArquivoDoVideo();
@@ -1768,6 +1770,7 @@
     etapa = 'previa';
     registrar('PRÉVIA: ' + candidatos.length + ' sugestão(ões). Escolha quais marcar.');
     mostrarSugestoes(candidatos, faltam, jaTem);
+    if (autoDoVideo(idVideo)) status('Confira os produtos e clique em Marcar: depois eu já ponho os tempos sozinho.');
   }
 
   async function etapaMarcar(escolhidos, jaTem) {
@@ -1804,6 +1807,14 @@
     const total = contagemMarcados(painel);
     etapa = 'conferir-produtos';
     const pouco = (total ?? 0) < cfg.minimo;
+    // modo automático: o "OK" da pessoa foi o Marcar; já põe os tempos sem a Parada 1
+    // (se o Studio recusou algum produto, ou nada foi marcado, para na Parada 1 para ela ver)
+    if (autoDoVideo(idDoVideo()) && !travou && marcados.length) {
+      registrar('Modo automático: ' + (total ?? '?') + ' produto(s) marcado(s); já vou pôr os tempos (sem a Parada 1).');
+      status('Produtos marcados. Pondo os tempos…');
+      await espera(700);
+      return await etapaTempos();
+    }
     registrar('PARADA PARA CONFERÊNCIA: ' + (total ?? '?') + ' produto(s) marcado(s).' + (pouco ? ' Ficou abaixo do mínimo (' + cfg.minimo + ').' : ''));
     mostrarConferencia(total, marcados, pouco);
   }
@@ -2475,6 +2486,26 @@
   // a legenda do YouTube falhou neste vídeo há menos de 30 min? (live/vídeo novo sem legenda ainda)
   // quadrado "Legenda YT" clicado há menos de 12 h (clicar em "Pasta" desfaz)
   function ytFixa() { const t = Number(GM_getValue('pf-yt-fixa', '') || 0); return t > 0 && Date.now() - t < 12 * 3600000; }
+  // MODO AUTOMÁTICO (vídeo aberto por uma lista, link com #pf-auto): começa sozinho, vai direto à legenda do YouTube
+  // se a transcrição não estiver na pasta, PARA na prévia para a pessoa conferir e, depois do Marcar, já põe os tempos
+  function autoDoVideo(id) { try { const x = JSON.parse(GM_getValue('pf-auto-id', '') || 'null'); return !!(x && id && x.id === id && Date.now() - x.t < 30 * 60000); } catch { return false; } }
+  // a volta da página de Idiomas é do próprio script (ele só LEU a legenda, não mudou nada): sem a pergunta "Sair do site?"
+  // (o Chrome roda primeiro os avisos que o Studio registrou antes; por isso não adianta "chegar antes":
+  //  aqui o pedido de "segurar a página" — preventDefault / returnValue / onbeforeunload — vira nada, só nesta saída)
+  function semAvisoDeSaida() {
+    const W = (typeof unsafeWindow !== 'undefined' && unsafeWindow) || window;
+    for (const w of new Set([W, window])) {
+      try { w.onbeforeunload = null; } catch {}
+      try {
+        const P = w.Event.prototype, pd = P.preventDefault;
+        P.preventDefault = function () { if (this && this.type === 'beforeunload') return; return pd.apply(this, arguments); };
+        for (const proto of [w.BeforeUnloadEvent && w.BeforeUnloadEvent.prototype, P]) {
+          const d = proto && Object.getOwnPropertyDescriptor(proto, 'returnValue');
+          if (d && d.set && d.configurable) Object.defineProperty(proto, 'returnValue', { configurable: true, enumerable: d.enumerable, get: d.get, set(v) { if (this && this.type === 'beforeunload') return; d.set.call(this, v); } });
+        }
+      } catch {}
+    }
+  }
   function legendaFalhou(id) {
     try { const x = JSON.parse(GM_getValue('pf-legenda-falhou', '') || 'null'); if (x && id && x.id === id && x.t && Date.now() - x.t < 30 * 60000) return x; } catch {}
     return null;
@@ -3367,6 +3398,15 @@
   }
 
   // O Studio é uma página que troca de tela sem recarregar: confere de tempos em tempos.
+  // aberto por uma lista (link com #pf-auto, ou na aba "pf-studio" que a lista "Produtos do Erik" usa):
+  // guarda o pedido deste vídeo; o laço abaixo começa sozinho quando os Detalhes carregarem
+  try {
+    const idL = (location.pathname.match(/\/video\/([A-Za-z0-9_-]{11})\/edit/) || [])[1];
+    let nomeAba = ''; try { nomeAba = String((typeof unsafeWindow !== 'undefined' && unsafeWindow ? unsafeWindow.name : window.name) || ''); } catch {}
+    const peloLink = /pf-auto/.test(location.hash + location.search);
+    // pela aba só conta se este vídeo ainda não começou sozinho (a volta da página de Idiomas recarrega a mesma aba)
+    if (idL && (peloLink || (nomeAba === 'pf-studio' && !autoDoVideo(idL)))) GM_setValue('pf-auto', JSON.stringify({ id: idL, t: Date.now() }));
+  } catch {}
   let autoNaLegenda = false;
   let transcricaoArquivo = null; // { id, nome, dados } — arquivo .srt/.txt escolhido para o vídeo aberto
   let falhouMontar = false;
@@ -3402,6 +3442,18 @@
         autoNaLegenda = true;
         document.getElementById('pf-painel').classList.add('aberto');
         setTimeout(() => rodar(etapaProdutos), 2500);
+      }
+    } catch {}
+    // aberto pela lista: começa sozinho (uma vez por abertura) quando os Detalhes carregarem
+    try {
+      const pa = JSON.parse(GM_getValue('pf-auto', '') || 'null');
+      if (pa && Date.now() - pa.t > 3 * 60000) GM_setValue('pf-auto', ''); // pedido velho: não começa de surpresa
+      else if (pa && !ocupado && location.pathname.includes('/video/' + pa.id + '/edit') && document.getElementById('pf-painel') && campo('titulo') && !GM_getValue('pf-continuar', '')) {
+        GM_setValue('pf-auto', '');
+        GM_setValue('pf-auto-id', JSON.stringify({ id: pa.id, t: Date.now() }));
+        document.getElementById('pf-painel').classList.add('aberto');
+        registrar('Aberto pela lista: comecei sozinho. Eu paro na prévia para você conferir; depois do Marcar, já ponho os tempos.');
+        rodar(etapaProdutos);
       }
     } catch {}
     // voltou da página de Idiomas com a legenda guardada: abre o painel e começa sozinho quando os Detalhes carregarem
