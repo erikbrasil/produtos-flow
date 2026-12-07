@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Produtos Flow — marcar produtos no YouTube Studio
 // @namespace    produtos-flow.cortes
-// @version      1.23.4
+// @version      1.23.5
 // @description  Escolhe produtos ligados ao convidado e ao assunto do corte, marca no Studio, distribui os tempos e PARA para conferência humana. Não salva nada sozinho. Sem IA.
 // @match        https://studio.youtube.com/*
 // @grant        GM_xmlhttpRequest
@@ -35,7 +35,7 @@
 
 (function () {
   'use strict';
-  const VERSAO = '1.23.4';
+  const VERSAO = '1.23.5';
 
   // ====================================================================================
   //  LISTAS — para acrescentar convidado ou tema, copie um bloco e troque os textos.
@@ -1408,6 +1408,12 @@
     if (temPedido(original) && idDe(original) && (!idDe(atual) || idDe(atual) === idDe(original))) return idDe(original);
     return null;
   }
+  // 1.23.5: link do "Atualizar" com a versão no fim: o GitHub e o navegador guardam o link puro por até 5 min
+  // (o Tampermonkey instalava a versão de antes). Continua terminando o caminho em ".user.js": o Tampermonkey reconhece.
+  function linkDeAtualizacao(base, versao, agora = Date.now()) {
+    const v = /^\d+(\.\d+){1,3}$/.test(String(versao || '')) ? String(versao) : String(agora);
+    return String(base).split('?')[0] + '?v=' + v;
+  }
 
   // ===================== APRENDER COM AS VENDAS (1.23.0) =====================
   // O botão "📈 Vendas" do painel abre as Análises do Studio (Shopping, por produto) e lê a tabela:
@@ -1487,7 +1493,7 @@
   }
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { nomesDoTeste, semOsDoTeste, pedidoDaLista, numeroBR, lerLinhasVendas, juntarVendas, vendaDoProduto, buscaDoNome, vendidosQueValem, coringasDeVenda, urlVendas, pontosVenda, planoQueCabe, planoNosLivres, ehNomeProprio,pastaDoEndereco, itensDaListagem, urlDoEndereco, versaoMaior, aprovadosQueValem, acharTranscricaoNaPasta, conferirDuracao, pedidoChatGPT, lerRespostaChatGPT, lerArquivoTranscricao, nomesNoCorte, planoPorFala, assuntosDaFala, expressoesDaFala, semPropaganda, MAPA_FALA, livrosCitados, momentoNaFala, atribuirTrechos, palavrasDaFala, frequencia, palavrasDoTitulo, produtosParaCobrir, cobertura, ehPessoa, repetido, CITADOS, CORINGAS_PADRAO, norm, tem, detectar, planoDeBuscas, aceita, escolher, planoDeTempos, linkEpisodio, nomeDoEpisodio, nomesDoEpisodio, titulo1, limparDescricao, lerExtras, CONVIDADOS, TEMAS, INDISPONIVEL };
+    module.exports = { linkDeAtualizacao, nomesDoTeste, semOsDoTeste, pedidoDaLista, numeroBR, lerLinhasVendas, juntarVendas, vendaDoProduto, buscaDoNome, vendidosQueValem, coringasDeVenda, urlVendas, pontosVenda, planoQueCabe, planoNosLivres, ehNomeProprio,pastaDoEndereco, itensDaListagem, urlDoEndereco, versaoMaior, aprovadosQueValem, acharTranscricaoNaPasta, conferirDuracao, pedidoChatGPT, lerRespostaChatGPT, lerArquivoTranscricao, nomesNoCorte, planoPorFala, assuntosDaFala, expressoesDaFala, semPropaganda, MAPA_FALA, livrosCitados, momentoNaFala, atribuirTrechos, palavrasDaFala, frequencia, palavrasDoTitulo, produtosParaCobrir, cobertura, ehPessoa, repetido, CITADOS, CORINGAS_PADRAO, norm, tem, detectar, planoDeBuscas, aceita, escolher, planoDeTempos, linkEpisodio, nomeDoEpisodio, nomesDoEpisodio, titulo1, limparDescricao, lerExtras, CONVIDADOS, TEMAS, INDISPONIVEL };
     return;
   }
 
@@ -3040,7 +3046,11 @@
     if (!g || Date.now() - g.t > 30 * 60 * 1000) procurarAtualizacao(false); // no máximo 1 vez a cada 30 min
   }
   function abrirAtualizacao() {
-    try { GM_openInTab(URL_SCRIPT, { active: true }); } catch { window.open(URL_SCRIPT, '_blank'); }
+    // 1.23.5: link com "?v=<versão nova>" (Erik 07/12: atualizou 1 min depois de publicar e o Tampermonkey pegou a cópia
+    // velha, que o GitHub e o navegador guardam por até 5 min). Endereço diferente = cópia nova na hora.
+    let v = ''; try { v = (JSON.parse(GM_getValue('pf-versao-gh', '') || 'null') || {}).v || ''; } catch {}
+    const url = linkDeAtualizacao(URL_SCRIPT, v);
+    try { GM_openInTab(url, { active: true }); } catch { window.open(url, '_blank'); }
     status('Abri a tela do Tampermonkey: clique em "Atualizar" lá e depois aperte F5 aqui no Studio.');
   }
 
