@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Produtos Flow — marcar produtos no YouTube Studio
 // @namespace    produtos-flow.cortes
-// @version      1.22.8
+// @version      1.23.0
 // @description  Escolhe produtos ligados ao convidado e ao assunto do corte, marca no Studio, distribui os tempos e PARA para conferência humana. Não salva nada sozinho. Sem IA.
 // @match        https://studio.youtube.com/*
 // @grant        GM_xmlhttpRequest
@@ -35,7 +35,7 @@
 
 (function () {
   'use strict';
-  const VERSAO = '1.22.8';
+  const VERSAO = '1.23.0';
 
   // ====================================================================================
   //  LISTAS — para acrescentar convidado ou tema, copie um bloco e troque os textos.
@@ -1039,6 +1039,13 @@
       if (!fortes.length) continue;
       fila.push({ busca, exige: fortes.map(w => [w]), recusa: [], origem: 'aprovado', rotulo: 'aprovado antes', chaves: fortes });
     }
+    // produtos que JÁ VENDERAM (ou tiveram muito clique) neste canal e têm a ver com este corte (botão "📈 Vendas")
+    for (const v of det.vendidos || []) {
+      const busca = buscaDoNome(v.nome);
+      const fortes = palavrasFortes(busca).slice(0, 3);
+      if (!fortes.length) continue;
+      fila.push({ busca, exige: fortes.map(w => [w]), recusa: [], origem: 'vendeu', rotulo: 'já vendeu no canal', chaves: fortes });
+    }
     // livros citados na fala (legenda do Studio)
     for (const l of det.livros || []) {
       const fortes = palavrasFortes(l.titulo).slice(0, 4);
@@ -1187,8 +1194,16 @@
   // → palavras do título → assunto do episódio → convidado (até 2) → coringa.
   // Máximo 1 produto por busca (2 para o convidado) e nunca dois iguais.
   // Produtos usados nos cortes recentes ficam para o fim: só entram se faltar produto.
-  function escolher(achados, alvo, recentes = []) {
+  // Com as vendas do canal (botão "📈 Vendas"): entre os resultados da MESMA busca, o que já vendeu vem primeiro.
+  function escolher(achados, alvo, recentes = [], vendas = null) {
     const out = [], porBusca = new Map();
+    if (vendas && vendas.length) {
+      const ordemBusca = new Map(); achados.forEach((p, i) => { if (!ordemBusca.has(p.busca)) ordemBusca.set(p.busca, i); });
+      // o MESMO anúncio que vendeu (nome igual) vem antes de outro anúncio do mesmo produto
+      const pontos = p => { const v = vendaDoProduto(p.nome, vendas); return !v ? 0 : pontosVenda(v) + (norm(v.nome) === norm(p.nome) ? 1e6 : 0); };
+      achados = achados.map((p, i) => ({ p, i, s: pontos(p) }))
+        .sort((a, b) => (ordemBusca.get(a.p.busca) - ordemBusca.get(b.p.busca)) || (b.s - a.s) || (a.i - b.i)).map(x => x.p);
+    }
     const usado = p => recentes.some(r => repetido(r, p.nome));
     const rodada = (aceitaRecente) => {
       const pega = (lista, teto) => {
@@ -1204,6 +1219,7 @@
       pega(achados.filter(p => p.origem === 'citado' && /^livro (citado na fala|do autor citado)$/.test(p.rotulo)), alvo);
       pega(achados.filter(p => p.origem === 'citado' && p.rotulo === 'jogo citado no corte'), alvo);
       pega(achados.filter(p => p.origem === 'aprovado'), Math.min(alvo, out.length + 4)); // já aprovados por vocês
+      pega(achados.filter(p => p.origem === 'vendeu'), Math.min(alvo, out.length + 3));   // já venderam no canal
       // convidado que É o produto (Vinheteiro → teclado/piano): até 4 vagas, logo no começo
       pega(achados.filter(p => p.origem === 'convidado-produto'), Math.min(alvo, out.length + 4));
       pega(achados.filter(p => p.origem === 'fala'), alvo);      // o que o corte mais fala
@@ -1216,7 +1232,7 @@
     };
     rodada(false);
     if (out.length < alvo && recentes.length) rodada(true);
-    for (const p of out) p.recente = usado(p);
+    for (const p of out) { p.recente = usado(p); if (vendas && vendas.length) p.venda = vendaDoProduto(p.nome, vendas) || undefined; }
     return out;
   }
 
@@ -1321,8 +1337,85 @@
     return null;
   }
 
+  // ===================== APRENDER COM AS VENDAS (1.23.0) =====================
+  // O botão "📈 Vendas" do painel abre as Análises do Studio (Shopping, por produto) e lê a tabela:
+  // pedidos, comissão, cliques. Depois, produto que JÁ VENDEU (ou teve muito clique) neste canal:
+  //  • entra na busca quando tem a ver com o corte (2 palavras marcantes dele faladas, igual aos aprovados);
+  //  • ganha a vez entre resultados da MESMA busca;
+  //  • os 3 melhores viram os primeiros coringas (antes de microfone, fone…).
+  const CANAL_FLOW = 'UC3uYvpJ3J6oNoNYRXfZXjEw';
+  // número do jeito que o Studio mostra: "1.234", "12,34", "US$ 1.234,56", "1,2 mil", "—"
+  function numeroBR(txt) {
+    let s = String(txt == null ? '' : txt).trim().toLowerCase();
+    if (!s || /^[-–—]+$/.test(s)) return 0;
+    const mult = /\bmil\b/.test(s) ? 1e3 : /\b(?:mi|milh[õo]es|milh[aã]o)\b/.test(s) ? 1e6 : 1;
+    s = s.replace(/[^\d.,-]/g, '');
+    if (!/\d/.test(s)) return NaN;
+    if (s.includes(',') && s.includes('.')) {
+      const dec = s.lastIndexOf(',') > s.lastIndexOf('.') ? ',' : '.';
+      s = s.split(dec === ',' ? '.' : ',').join('').replace(dec, '.');
+    } else if (s.includes(',')) s = s.replace(/,/g, '.');
+    else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+    const n = parseFloat(s);
+    return Number.isFinite(n) ? n * mult : NaN;
+  }
+  const LINHA_NUMERO = /^(?:[-–—]+|(?:US\$|R\$|\$|€|£)?\s*\d[\d.,]*\s*(?:mil|mi)?)$/i;
+  // Uma linha da tabela (innerText) = nome do produto e depois, na ordem do endereço: vendas, pedidos,
+  // comissão, cliques, impressões (cada um pode vir com um "12,3%" do lado, que é ignorado).
+  function lerLinhasVendas(textos) {
+    const out = [];
+    for (const t of textos || []) {
+      const linhas = String(t || '').split(/\n+/).map(x => x.trim()).filter(Boolean);
+      if (linhas.length < 6) continue;
+      const nome = linhas[0];
+      if (/^total\b/i.test(nome) || LINHA_NUMERO.test(nome)) continue;
+      const nums = linhas.slice(1).filter(l => !/%$/.test(l) && LINHA_NUMERO.test(l)).map(numeroBR);
+      if (nums.length < 5 || nums.slice(0, 5).some(n => !Number.isFinite(n))) continue;
+      const [vendas, pedidos, comissao, cliques, impressoes] = nums;
+      out.push({ nome, vendas, pedidos, comissao, cliques, impressoes });
+    }
+    return out;
+  }
+  function juntarVendas(...listas) {
+    const m = new Map();
+    for (const v of listas.flat()) {
+      if (!v || !v.nome) continue;
+      const k = norm(v.nome), a = m.get(k);
+      if (!a) { m.set(k, { ...v }); continue; }
+      for (const c of ['vendas', 'pedidos', 'comissao', 'cliques', 'impressoes']) a[c] = Math.max(a[c] || 0, v[c] || 0);
+    }
+    return [...m.values()];
+  }
+  // pedido vale muito mais que clique (clique sem pedido ainda puxa venda de outra coisa)
+  const pontosVenda = v => !v ? 0 : (v.pedidos || 0) * 30 + (v.cliques || 0);
+  const vendeuOuClicou = v => (v.pedidos || 0) >= 1 || (v.cliques || 0) >= 10;
+  function vendaDoProduto(nome, vendas) {
+    let melhor = null;
+    for (const v of vendas || []) if ((norm(v.nome) === norm(nome) || repetido(v.nome, nome)) && pontosVenda(v) > pontosVenda(melhor)) melhor = v;
+    return melhor;
+  }
+  // nome do produto → busca curta ("Livro - Pai Rico, Pai Pobre: edição..." → "Pai Rico, Pai Pobre")
+  const buscaDoNome = nome => String(nome || '').replace(/^\s*livro\s*[-–:]?\s*/i, '').split(/\s[-–]\s|:\s|\||\(/)[0].trim().slice(0, 60);
+  // os que venderam E têm a ver com este corte (mesma régua dos "aprovados antes")
+  function vendidosQueValem(vendas, textoCorte, temFala, max = 4) {
+    const cand = (vendas || []).filter(vendeuOuClicou).sort((a, b) => pontosVenda(b) - pontosVenda(a));
+    return aprovadosQueValem(cand, textoCorte, temFala).slice(0, max);
+  }
+  // os melhores do canal viram os primeiros coringas (só quem teve pedido ou 20+ cliques)
+  function coringasDeVenda(vendas, n = 3) {
+    return (vendas || []).filter(v => (v.pedidos || 0) >= 1 || (v.cliques || 0) >= 20)
+      .sort((a, b) => pontosVenda(b) - pontosVenda(a)).map(v => buscaDoNome(v.nome)).filter(b => palavrasFortes(b).length).slice(0, n);
+  }
+  // endereço das Análises do Studio: tabela por produto, do canal inteiro, desde sempre (só 50 linhas carregam:
+  // por isso lê 2 vezes, ordenado por cliques e por pedidos)
+  function urlVendas(canal, coluna) {
+    return 'https://studio.youtube.com/channel/' + canal + '/analytics/tab-overview/period-default/explore?entity_type=CHANNEL&entity_id=' + canal +
+      '&time_period=lifetime&explore_type=TABLE_AND_CHART&metric=TOTAL_SALES&t_metrics=TOTAL_SALES&t_metrics=ORDERS_COUNT&t_metrics=EARNED_COMMISSION' +
+      '&t_metrics=OFFER_CLICKS&t_metrics=PRODUCT_TRANSACTION_IMPRESSIONS&dimension=SHOPPING_ITEM&o_column=' + coluna + '&o_direction=ANALYTICS_ORDER_DIRECTION_DESC';
+  }
+
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { pedidoDaLista, planoQueCabe, planoNosLivres, ehNomeProprio,pastaDoEndereco, itensDaListagem, urlDoEndereco, versaoMaior, aprovadosQueValem, acharTranscricaoNaPasta, conferirDuracao, pedidoChatGPT, lerRespostaChatGPT, lerArquivoTranscricao, nomesNoCorte, planoPorFala, assuntosDaFala, expressoesDaFala, semPropaganda, MAPA_FALA, livrosCitados, momentoNaFala, atribuirTrechos, palavrasDaFala, frequencia, palavrasDoTitulo, produtosParaCobrir, cobertura, ehPessoa, repetido, CITADOS, CORINGAS_PADRAO, norm, tem, detectar, planoDeBuscas, aceita, escolher, planoDeTempos, linkEpisodio, nomeDoEpisodio, nomesDoEpisodio, titulo1, limparDescricao, lerExtras, CONVIDADOS, TEMAS, INDISPONIVEL };
+    module.exports = { pedidoDaLista, numeroBR, lerLinhasVendas, juntarVendas, vendaDoProduto, buscaDoNome, vendidosQueValem, coringasDeVenda, urlVendas, pontosVenda, planoQueCabe, planoNosLivres, ehNomeProprio,pastaDoEndereco, itensDaListagem, urlDoEndereco, versaoMaior, aprovadosQueValem, acharTranscricaoNaPasta, conferirDuracao, pedidoChatGPT, lerRespostaChatGPT, lerArquivoTranscricao, nomesNoCorte, planoPorFala, assuntosDaFala, expressoesDaFala, semPropaganda, MAPA_FALA, livrosCitados, momentoNaFala, atribuirTrechos, palavrasDaFala, frequencia, palavrasDoTitulo, produtosParaCobrir, cobertura, ehPessoa, repetido, CITADOS, CORINGAS_PADRAO, norm, tem, detectar, planoDeBuscas, aceita, escolher, planoDeTempos, linkEpisodio, nomeDoEpisodio, nomesDoEpisodio, titulo1, limparDescricao, lerExtras, CONVIDADOS, TEMAS, INDISPONIVEL };
     return;
   }
 
@@ -1744,10 +1837,16 @@
     det.aprovados = aprovadosQueValem(aprovadosTodos, titulo + ' ' + (det.falaTexto || ''), !!transcricao);
     if (aprovadosTodos.length > det.aprovados.length) registrar('Aprovados antes que não têm nada a ver com este corte (ficaram de fora): ' + aprovadosTodos.filter(a => !det.aprovados.includes(a)).map(a => a.nome.slice(0, 40)).join('; '));
     if (det.aprovados.length) registrar('Aprovados antes (episódio/convidado/assunto): ' + det.aprovados.map(a => a.nome.slice(0, 40)).join('; '));
+    // o que já vendeu no canal (botão "📈 Vendas"): entra se tiver a ver com o corte; os melhores viram coringa
+    const vendas = lerVendas();
+    if (vendas.length) {
+      det.vendidos = vendidosQueValem(vendas, titulo + ' ' + (det.falaTexto || ''), !!transcricao).filter(v => !det.aprovados.some(a => repetido(a.nome, v.nome)));
+      registrar('Vendas do canal: ' + vendas.length + ' produto(s), lidas ' + idadeVendas() + '.' + (det.vendidos.length ? ' Já venderam e têm a ver com este corte: ' + det.vendidos.map(v => v.nome.slice(0, 40) + ' (' + v.pedidos + ' pedido(s), ' + v.cliques + ' clique(s))').join('; ') : ''));
+    } else registrar('Dica: clique em "📈 Vendas" (embaixo do painel) uma vez por semana: eu leio o que vende no canal e dou preferência a esses produtos.');
     if (det.assuntos && det.assuntos.length) registrar('Assuntos da fala: ' + det.assuntos.map(a => palavrasFortes(a.buscas[0][0]).slice(0, 3).join(' ') + (Number.isFinite(a.tempo) ? ' (' + mmss(a.tempo) + ')' : '')).join('; '));
     const recentes = lerRecentes();
     if (recentes.length) registrar('Produtos dos últimos cortes ficam por último (' + recentes.length + ' na lista).');
-    const plano = planoDeBuscas(det, listaCoringas());
+    const plano = planoDeBuscas(det, [...coringasDeVenda(vendas, 3), ...listaCoringas()]);
     const painel = await abrirSeletor();
     await espera(1200);
     const ja = contagemMarcados(painel);
@@ -1776,16 +1875,16 @@
       // para quando já há candidatos de sobra
       // já tem candidato de sobra: pula as listas fixas (assunto, convidado, coringa), mas sempre
       // busca o que veio da fala, do que foi citado e do título do corte
-      if (!['fala', 'citado', 'titulo', 'convidado-produto', 'aprovado'].includes(q.origem) && escolher(achados, faltam, recentes).length >= faltam && achados.length >= faltam + 3) { pulados.push(q); continue; }
+      if (!['fala', 'citado', 'titulo', 'convidado-produto', 'aprovado', 'vendeu'].includes(q.origem) && escolher(achados, faltam, recentes).length >= faltam && achados.length >= faltam + 3) { pulados.push(q); continue; }
       const r = await buscarComCache(painel, q);
       for (const a of r.aceitos) achados.push(a);
       resumoBuscas.push({ busca: q.busca, resultados: r.total, aceitos: r.aceitos.length, guardada: r.guardada || undefined });
     }
     ultimaDeteccao.buscas = resumoBuscas;
     // PRÉVIA: mostra as sugestões (as primeiras já marcadas) e espera você escolher
-    const candidatos = escolher(achados, faltam + 6, recentes);
+    const candidatos = escolher(achados, faltam + 6, recentes, vendas);
     for (const c of candidatos) if (!Number.isFinite(c.tempo)) c.tempo = momentoNaFala(segs, c.chaves);
-    Object.assign(previa, { achados, pulados, duracao: duracaoVideo, faltam, jaTem, recentes, segs, idVideo: chaveDoVideo() });
+    Object.assign(previa, { achados, pulados, duracao: duracaoVideo, faltam, jaTem, recentes, vendas, segs, idVideo: chaveDoVideo() });
     ultimosCandidatos = candidatos;
     etapa = 'previa';
     registrar('PRÉVIA: ' + candidatos.length + ' sugestão(ões). Escolha quais marcar.');
@@ -2800,6 +2899,74 @@
     try { GM_openInTab(URL_SCRIPT, { active: true }); } catch { window.open(URL_SCRIPT, '_blank'); }
     status('Abri a tela do Tampermonkey: clique em "Atualizar" lá e depois aperte F5 aqui no Studio.');
   }
+
+  // ===== 📈 Vendas: lê as Análises do Studio (Shopping por produto) numa aba nova. Só LÊ: não clica em nada lá. =====
+  function lerVendas() {
+    try { const x = JSON.parse(GM_getValue('pf-vendas', '') || 'null'); if (x && Array.isArray(x.itens) && Date.now() - x.t < 60 * 86400000) return x.itens; } catch {}
+    return [];
+  }
+  function idadeVendas() {
+    try { const x = JSON.parse(GM_getValue('pf-vendas', '') || 'null'); const d = Math.floor((Date.now() - x.t) / 86400000); return d <= 0 ? 'hoje' : d === 1 ? 'ontem' : 'há ' + d + ' dias'; } catch { return ''; }
+  }
+  function canalAtual() {
+    const m = location.pathname.match(/\/channel\/(UC[\w-]{22})/); if (m) return m[1];
+    const a = todos('a[href*="/channel/UC"]').map(x => (String(x.getAttribute('href') || '').match(/\/channel\/(UC[\w-]{22})/) || [])[1]).find(Boolean);
+    if (a) return a;
+    try { const W = (typeof unsafeWindow !== 'undefined' && unsafeWindow) || window; const c = W.ytcfg && W.ytcfg.get && W.ytcfg.get('CHANNEL_ID'); if (/^UC[\w-]{22}$/.test(c || '')) return c; } catch {}
+    return CANAL_FLOW;
+  }
+  let abaVendas = null, vendasPedidoEm = 0, lendoVendas = false;
+  function abrirVendas() {
+    const canal = canalAtual();
+    vendasPedidoEm = Date.now();
+    GM_setValue('pf-vendas-erro', '');
+    GM_setValue('pf-ler-vendas', JSON.stringify({ t: vendasPedidoEm, canal, etapa: 'cliques', itens: [] }));
+    const url = urlVendas(canal, 'OFFER_CLICKS');
+    try { abaVendas = GM_openInTab(url, { active: true, insert: true }); } catch { abaVendas = null; window.open(url, '_blank'); }
+    status('📈 Abri as Análises do canal numa aba nova (só leio, não mexo em nada). Em uns 30 s eu leio o que vende e fecho a aba.');
+  }
+  function faixaNaPagina(txt) {
+    let f = document.getElementById('pf-faixa-vendas');
+    if (!f) {
+      f = document.createElement('div'); f.id = 'pf-faixa-vendas';
+      f.style.cssText = 'position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:2147483647;background:#1c1c1e;color:#fff;border:1px solid #ff3b30;border-radius:12px;padding:10px 16px;font:14px system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.4);max-width:90vw';
+      document.body.append(f);
+    }
+    f.textContent = 'Produtos Flow: ' + txt;
+  }
+  // roda na aba das Análises aberta pelo botão: lê a tabela por cliques, depois por pedidos, junta e guarda
+  async function lerVendasNaPagina(pedido) {
+    lendoVendas = true;
+    faixaNaPagina('lendo o que vende no canal (só leitura, não mexo em nada)…');
+    let itens = [], antes = -1;
+    for (let i = 0; i < 45; i++) {
+      await espera(1000);
+      const textos = [...new Set(todos('yta-explore-table-row, [role="row"]'))].map(l => l.innerText || '').filter(t => t.trim());
+      itens = lerLinhasVendas(textos);
+      if (itens.length && itens.length === antes) break; // a tabela parou de crescer
+      antes = itens.length;
+    }
+    const juntos = juntarVendas(pedido.itens || [], itens);
+    if (!juntos.length) {
+      GM_setValue('pf-ler-vendas', '');
+      GM_setValue('pf-vendas-erro', JSON.stringify({ t: Date.now(), msg: 'não achei a tabela de vendas. Esta conta tem acesso às Análises do canal?' }));
+      faixaNaPagina('não consegui ler as vendas (não achei a tabela). Esta conta tem acesso às Análises do canal? Pode fechar esta aba.');
+      lendoVendas = false;
+      return;
+    }
+    if (pedido.etapa === 'cliques') {
+      GM_setValue('pf-ler-vendas', JSON.stringify({ ...pedido, t: Date.now(), etapa: 'pedidos', itens: juntos }));
+      faixaNaPagina('li ' + itens.length + ' produtos (pelos cliques). Agora pelos pedidos…');
+      await espera(800);
+      location.href = urlVendas(pedido.canal, 'ORDERS_COUNT');
+      return;
+    }
+    GM_setValue('pf-vendas', JSON.stringify({ t: Date.now(), canal: pedido.canal, itens: juntos }));
+    GM_setValue('pf-ler-vendas', '');
+    faixaNaPagina('pronto! Li ' + juntos.length + ' produtos (' + juntos.filter(v => v.pedidos >= 1).length + ' com pedido). Pode fechar esta aba.');
+    lendoVendas = false;
+    try { window.close(); } catch {}
+  }
   // Ao abrir o painel: acha sozinho a transcrição deste vídeo na pasta guardada (o clique no botão
   // vermelho já serve para o navegador liberar a leitura da pasta).
   function procurarNaPastaAoAbrir() {
@@ -2998,6 +3165,7 @@
     marca.append(icone, el('div', {}, el('div', {}, 'Produtos Flow ', el('small', {}, 'v' + VERSAO)), el('div', { class: 'pf-pensa' }, 'procurando produtos…')));
     const verDetalhes = el('button', { id: 'pf-ver-detalhes' }, '☰ Detalhes');
     const avisarRod = el('button', { id: 'pf-avisar-rod' }, '⚑ Avisar erro');
+    const vendasRod = el('button', { id: 'pf-vendas-rod', title: 'Lê nas Análises do Studio o que vende no canal (só leitura). Depois, produto que vende passa na frente. Clique 1 vez por semana.', onclick: () => { if (ocupado) { status('Espere terminar o que está rodando.'); return; } abrirVendas(); } }, '📈 Vendas');
     const camadaNotas = el('div', { class: 'pf-notas', 'aria-hidden': 'true' });
     const painel = el('div', { id: 'pf-painel' },
       camadaNotas,
@@ -3030,7 +3198,7 @@
           el('div', { style: 'color:rgba(235,235,245,.6);margin:4px 0' }, 'Uma busca por linha. Entram por último, só para completar a quantidade.'),
           coringas, salvarCoringas)),
       el('section', { id: 'pf-registro', style: 'display:none' }, el('h4', {}, 'Registro'), el('div', { id: 'pf-log' })),
-      el('div', { class: 'pf-rodape' }, avisarRod, copiar, verDetalhes));
+      el('div', { class: 'pf-rodape' }, avisarRod, copiar, vendasRod, verDetalhes));
     engrenagem.onclick = () => { const a = document.getElementById('pf-ajustes'); a.style.display = a.style.display === 'none' ? 'block' : 'none'; };
     verDetalhes.onclick = () => { const r = document.getElementById('pf-registro'); r.style.display = r.style.display === 'none' ? 'block' : 'none'; };
     avisarRod.onclick = () => abrirAviso();
@@ -3163,7 +3331,7 @@
       ...Object.entries(d.wiki || {}).map(([k, v]) => cinza('Wikipédia (' + k + '): ' + v.slice(0, 140) + '…'))].filter(Boolean));
   }
 
-  const ROTULO_ORIGEM = { gpt: 'sugestão do ChatGPT', aprovado: 'aprovado antes', 'convidado-produto': 'do convidado', fala: 'assunto falado no corte', citado: 'citado no corte', tema: 'assunto do corte', titulo: 'palavra do corte (título/fala)', convidado: 'convidado', 'tema-ep': 'assunto do episódio', coringa: 'coringa' };
+  const ROTULO_ORIGEM = { gpt: 'sugestão do ChatGPT', aprovado: 'aprovado antes', vendeu: 'já vendeu no canal', 'convidado-produto': 'do convidado', fala: 'assunto falado no corte', citado: 'citado no corte', tema: 'assunto do corte', titulo: 'palavra do corte (título/fala)', convidado: 'convidado', 'tema-ep': 'assunto do episódio', coringa: 'coringa' };
 
   function mostrarSugestoes(candidatos, faltam, jaTem, escolhidosAntes) {
     const box = limpar(document.getElementById('pf-conf'));
@@ -3227,7 +3395,7 @@
     const lista = el('div', { class: 'pf-cards' });
     const montarCard = x => {
       const { p, c } = x;
-      const sub = (/^(livro (citado na fala|do autor citado)|jogo citado no corte)$/.test(p.rotulo) ? p.rotulo : ROTULO_ORIGEM[p.origem] || '') + (Number.isFinite(p.tempo) ? ' · falado em ' + mmss(p.tempo) : '') + (p.loja ? ' · ' + p.loja : '') + (p.recente ? ' · já usado num corte recente' : '');
+      const sub = (/^(livro (citado na fala|do autor citado)|jogo citado no corte)$/.test(p.rotulo) ? p.rotulo : ROTULO_ORIGEM[p.origem] || '') + (Number.isFinite(p.tempo) ? ' · falado em ' + mmss(p.tempo) : '') + (p.loja ? ' · ' + p.loja : '') + (p.venda ? ' · 💰 no canal: ' + p.venda.pedidos + ' pedido(s), ' + p.venda.cliques + ' clique(s)' : '') + (p.recente ? ' · já usado num corte recente' : '');
       const foto = el('div', { class: 'pf-foto' });
       if (p.img) { const im = el('img', { src: p.img, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' }); im.onerror = () => im.remove(); foto.append(im); }
       const alternativas = (previa.alternativas.get(p.busca) || []).filter(a => a.nome !== p.nome && !caixas.some(y => y.p.nome === a.nome));
@@ -3266,7 +3434,7 @@
     const mais = btn('＋ Mais sugestões', () => {
       const escolhidos = new Set(caixas.filter(x => x.c.checked).map(x => x.p.nome));
       const jaMostrados = new Set(caixas.map(x => x.p.nome));
-      const extras = escolher(previa.achados, faltam + caixas.length + 6, previa.recentes).filter(p => !jaMostrados.has(p.nome) && !caixas.some(x => repetido(x.p.nome, p.nome))).slice(0, 5);
+      const extras = escolher(previa.achados, faltam + caixas.length + 6, previa.recentes, previa.vendas).filter(p => !jaMostrados.has(p.nome) && !caixas.some(x => repetido(x.p.nome, p.nome))).slice(0, 5);
       if (extras.length) {
         for (const e of extras) if (!Number.isFinite(e.tempo)) e.tempo = momentoNaFala(previa.segs, e.chaves);
         mostrarSugestoes([...caixas.map(x => x.p), ...extras], faltam, jaTem, escolhidos);
@@ -3277,7 +3445,7 @@
       rodar(async () => {
         const painel = await abrirSeletor();
         for (const q of previa.pulados.splice(0, 5)) { const r = await buscarComCache(painel, q); previa.achados.push(...r.aceitos); }
-        const novos = escolher(previa.achados, faltam + caixas.length + 6, previa.recentes).filter(p => !jaMostrados.has(p.nome) && !caixas.some(x => repetido(x.p.nome, p.nome))).slice(0, 5);
+        const novos = escolher(previa.achados, faltam + caixas.length + 6, previa.recentes, previa.vendas).filter(p => !jaMostrados.has(p.nome) && !caixas.some(x => repetido(x.p.nome, p.nome))).slice(0, 5);
         for (const e of novos) if (!Number.isFinite(e.tempo)) e.tempo = momentoNaFala(previa.segs, e.chaves);
         mostrarSugestoes([...caixas.map(x => x.p), ...novos], faltam, jaTem, escolhidos);
         status(novos.length ? '+' + novos.length + ' sugestão(ões) no fim da lista.' : 'As outras buscas não trouxeram nada novo.');
@@ -3478,6 +3646,25 @@
         document.getElementById('pf-painel').classList.add('aberto');
         registrar('Aberto pela lista: comecei sozinho. Eu paro na prévia para você conferir; depois do Marcar, já ponho os tempos.');
         rodar(etapaProdutos);
+      }
+    } catch {}
+    // 📈 Vendas: esta é a aba das Análises aberta pelo botão (pedido de menos de 5 min): lê a tabela
+    try {
+      if (!lendoVendas && /\/analytics\//.test(location.pathname)) {
+        const pv = JSON.parse(GM_getValue('pf-ler-vendas', '') || 'null');
+        if (pv && pv.canal && Date.now() - pv.t < 5 * 60000 && location.pathname.includes(pv.canal)) lerVendasNaPagina(pv);
+      }
+    } catch {}
+    // 📈 Vendas: esta é a aba que pediu: quando a outra terminar, fecha ela e avisa
+    try {
+      if (vendasPedidoEm) {
+        const x = JSON.parse(GM_getValue('pf-vendas', '') || 'null');
+        const er = JSON.parse(GM_getValue('pf-vendas-erro', '') || 'null');
+        if (x && x.t > vendasPedidoEm) {
+          vendasPedidoEm = 0; try { if (abaVendas && abaVendas.close) abaVendas.close(); } catch {}
+          status('📈 Vendas lidas: ' + x.itens.length + ' produto(s), ' + x.itens.filter(v => v.pedidos >= 1).length + ' com pedido. Daqui para frente, produto que vende (e tem a ver com o corte) passa na frente.');
+        } else if (er && er.t > vendasPedidoEm) { vendasPedidoEm = 0; status('📈 Vendas: ' + er.msg); }
+        else if (Date.now() - vendasPedidoEm > 3 * 60000) { vendasPedidoEm = 0; status('📈 Vendas: a outra aba não terminou em 3 minutos. Dê uma olhada nela.'); }
       }
     } catch {}
     // voltou da página de Idiomas com a legenda guardada: abre o painel e começa sozinho quando os Detalhes carregarem
