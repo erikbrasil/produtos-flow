@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Produtos Flow — marcar produtos no YouTube Studio
 // @namespace    produtos-flow.cortes
-// @version      1.23.5
+// @version      1.23.7
 // @description  Escolhe produtos ligados ao convidado e ao assunto do corte, marca no Studio, distribui os tempos e PARA para conferência humana. Não salva nada sozinho. Sem IA.
 // @match        https://studio.youtube.com/*
 // @grant        GM_xmlhttpRequest
@@ -13,6 +13,7 @@
 // @connect      www.youtube.com
 // @connect      pt.wikipedia.org
 // @connect      raw.githubusercontent.com
+// @connect      api.github.com
 // @run-at       document-idle
 // @noframes
 // @homepageURL  https://github.com/erikbrasil/produtos-flow
@@ -35,7 +36,7 @@
 
 (function () {
   'use strict';
-  const VERSAO = '1.23.5';
+  const VERSAO = '1.23.7';
 
   // ====================================================================================
   //  LISTAS — para acrescentar convidado ou tema, copie um bloco e troque os textos.
@@ -55,9 +56,9 @@
     // POLÍTICOS (eleições 2026): livro e camiseta (e o filme, quando existe). Contam se estão no título OU se são
     // falados 2+ vezes no corte. Nome curto ("Flávio", "Eduardo", "Michelle") só conta se "Bolsonaro" também for falado
     // (antes "Flávio" sozinho virava "livro flavio" e trazia "Guerra dos Judeus - Flávio Josefo").
-    { nome: 'Bolsonaro', apelidos: ['bolsonaro', 'jair bolsonaro'], buscas: ['Bolsonaro livro', 'Camiseta Bolsonaro'], exige: ['bolsonaro'] },
-    { nome: 'Lula', apelidos: ['lula'], buscas: ['Lula livro biografia', 'Camiseta Lula', 'Lula o filho do Brasil filme'], exige: ['lula'] },
-    { nome: 'Flávio Bolsonaro', apelidos: ['flavio bolsonaro'], curtos: ['flavio'], junto: ['bolsonaro'], buscas: ['Flávio Bolsonaro livro', 'Camiseta Flávio Bolsonaro'], exige: ['bolsonaro'] },
+    { nome: 'Bolsonaro', apelidos: ['bolsonaro', 'jair bolsonaro'], buscas: ['Bolsonaro livro', 'Camiseta Bolsonaro', 'Caneca Bolsonaro'], exige: ['bolsonaro'] },
+    { nome: 'Lula', apelidos: ['lula'], buscas: ['Lula livro biografia', 'Camiseta Lula', 'Boné Lula', 'Lula o filho do Brasil filme'], exige: ['lula'] },
+    { nome: 'Flávio Bolsonaro', apelidos: ['flavio bolsonaro'], curtos: ['flavio'], junto: ['bolsonaro'], buscas: ['Flávio Bolsonaro livro', 'Camiseta Flávio Bolsonaro', 'Boné Flávio Bolsonaro'], exige: ['bolsonaro'] },
     { nome: 'Eduardo Bolsonaro', apelidos: ['eduardo bolsonaro'], curtos: ['eduardo'], junto: ['bolsonaro'], buscas: ['Eduardo Bolsonaro livro', 'Camiseta Eduardo Bolsonaro'], exige: ['bolsonaro'] },
     { nome: 'Michelle Bolsonaro', apelidos: ['michelle bolsonaro'], curtos: ['michelle'], junto: ['bolsonaro'], buscas: ['Michelle Bolsonaro livro', 'Camiseta Michelle Bolsonaro'], exige: ['bolsonaro'] },
     { nome: 'Tarcísio de Freitas', apelidos: ['tarcisio de freitas', 'tarcisio'], buscas: ['Tarcísio de Freitas livro', 'Camiseta Tarcísio'], exige: ['tarcisio'] },
@@ -76,16 +77,21 @@
     { nome: 'Dilma Rousseff', apelidos: ['dilma rousseff', 'dilma'], buscas: ['Dilma Rousseff livro'], exige: ['dilma'] },
     { nome: 'Geraldo Alckmin', apelidos: ['geraldo alckmin', 'alckmin'], buscas: ['Geraldo Alckmin livro'], exige: ['alckmin'] },
     { nome: 'Fernando Henrique Cardoso', apelidos: ['fernando henrique cardoso', 'fernando henrique', 'fhc'], buscas: ['Fernando Henrique Cardoso livro'], exige: ['fernando henrique'] },
-    { nome: 'Donald Trump', apelidos: ['donald trump', 'trump'], buscas: ['Donald Trump livro'], exige: ['trump'] },
+    { nome: 'Donald Trump', apelidos: ['donald trump', 'trump'], buscas: ['Donald Trump livro', 'Boné Trump', 'Camiseta Trump'], exige: ['trump'] },
     { nome: 'Elon Musk', apelidos: ['elon musk', 'musk'], buscas: ['Elon Musk biografia livro'], exige: ['musk'] },
     { nome: 'Vladimir Putin', apelidos: ['vladimir putin', 'putin'], buscas: ['Putin livro'], exige: ['putin'] },
     { nome: 'Olavo de Carvalho', apelidos: ['olavo de carvalho', 'olavo'], buscas: ['Olavo de Carvalho livro'], exige: ['olavo'] },
-    { nome: 'Javier Milei', apelidos: ['javier milei', 'milei'], buscas: ['Milei livro'], exige: ['milei'] },
+    { nome: 'Javier Milei', apelidos: ['javier milei', 'milei'], buscas: ['Milei livro', 'Camiseta Milei'], exige: ['milei'] },
     { nome: 'Xi Jinping', apelidos: ['xi jinping', 'jinping'], buscas: ['Xi Jinping livro'], exige: ['jinping'] },
     { nome: 'Napoleão', apelidos: ['napoleao'], buscas: ['Napoleão livro'], exige: ['napoleao'] },
     { nome: 'Steve Jobs', apelidos: ['steve jobs'], buscas: ['Steve Jobs biografia'], exige: ['steve jobs'] },
     { nome: 'Ayrton Senna', apelidos: ['ayrton senna', 'senna'], buscas: ['Ayrton Senna livro', 'Ayrton Senna miniatura'], exige: ['senna'] },
     { nome: 'Neymar', apelidos: ['neymar'], buscas: ['Neymar livro', 'Neymar camisa'], exige: ['neymar'] },
+    // 1.23.7: falados nos cortes do Balestrin (caneca/camiseta meme do Cariani já foram marcadas pelo Cortes do Flow)
+    { nome: 'Renato Cariani', apelidos: ['renato cariani', 'cariani'], buscas: ['Camiseta Renato Cariani', 'Caneca Renato Cariani'], exige: ['cariani'] },
+    // Richard Rasmussen (biólogo, amigo do Balestrin, ensina a criar galinha): "Richard" sozinho virava "livro richard"
+    { nome: 'Richard Rasmussen', apelidos: ['richard rasmussen', 'rasmussen'], curtos: ['richard'], junto: ['galinha', 'galinhas', 'sitio', 'biologo', 'animais', 'bicho', 'bichos', 'selvagem', 'julio', 'balestrin', 'ovos'], buscas: ['Richard Rasmussen livro'], exige: ['rasmussen'] },
+    { nome: 'Arnold Schwarzenegger', apelidos: ['arnold schwarzenegger', 'schwarzenegger'], curtos: ['arnold'], junto: ['academia', 'treino', 'treinar', 'treinando', 'fisiculturismo', 'fisiculturista', 'olympia', 'shape', 'musculacao', 'musculo', 'musculos', 'exterminador', 'conan', 'california'], buscas: ['Seja Útil Arnold Schwarzenegger', 'Camiseta Arnold Schwarzenegger'], exige: ['schwarzenegger', 'arnold'] },
   ];
 
   // nome: como aparece no painel | apelidos: como pode vir no título/descrição
@@ -105,6 +111,17 @@
     { nome: 'Renan Santos', apelidos: ['renan santos', 'renan'], buscas: ['Renan Santos livro', 'Renan Santos'], exige: ['renan santos'], temas: ['politica'] },
     { nome: 'Felipe Moura Brasil', apelidos: ['felipe moura brasil', 'moura brasil'], buscas: ['Felipe Moura Brasil livro', 'Felipe Moura Brasil'], exige: ['moura brasil'], temas: ['politica'] },
     { nome: 'Pablo Marçal', apelidos: ['pablo marcal', 'marcal'], buscas: ['Pablo Marçal livro', 'Pablo Marçal'], exige: ['pablo marcal', 'marcal'], temas: ['empreendedorismo', 'politica'] },
+    // 1.23.7 (semana de 08/12): o que ELES vendem e o que vende quando eles aparecem (produtos marcados nos vídeos
+    // públicos com cada um), no lugar de "Nome livro". legenda = como a legenda automática escreve o nome.
+    // Oliver Stuenkel (prof. de Relações Internacionais da FGV): os 2 livros dele + globo/atlas/mapa
+    { nome: 'Oliver Stuenkel', apelidos: ['oliver stuenkel', 'stuenkel'], legenda: ['stunkel', 'oliver'], buscas: ['O Mundo Pós-Ocidental', 'BRICS e o futuro da ordem global', 'Globo terrestre', 'Atlas geográfico', 'Mapa mundi'], exige: ['stuenkel'], exigePorBusca: true, produtoProprio: true, temas: ['geopolitica'] },
+    // Daniel Lopez (Vide Editorial): os livros dele; o Flow Podcast marcou Bíblias e globo terrestre nos episódios dele
+    { nome: 'Daniel Lopez', apelidos: ['daniel lopez'], legenda: ['lopez', 'lopes'], buscas: ['90 segundos para o Apocalipse', 'À beira do abismo Daniel Lopez', 'A jogada final Daniel Lopez', 'Manual de sobrevivência do conservador', 'Kit livros Daniel Lopez', 'Bíblia Sagrada letra grande'], exige: ['daniel lopez', 'lopez'], exigePorBusca: true, produtoProprio: true, temas: ['misterio', 'religiao', 'geopolitica'] },
+    // Young Mascka: ex-rapper que virou fazendeiro (sítio, galinha, roça): produto de roça, não "Mascka livro"
+    { nome: 'Young Mascka', apelidos: ['young mascka', 'mascka'], legenda: ['masca', 'mascara', 'mascar'], buscas: ['Chocadeira de ovos', 'Botina de couro', 'Chapéu country', 'Miniatura trator', 'Rede de descanso', 'Kit ferramentas de jardinagem'], exige: ['mascka'], exigePorBusca: true, produtoProprio: true, temas: ['roca'] },
+    // Júlio Balestrin (fisiculturista, patrocinado pela Max Titanium): o Cortes do Flow já marcou caneca/camiseta maromba
+    { nome: 'Júlio Balestrin', apelidos: ['julio balestrin', 'balestrin', 'juliao'], legenda: ['balestrini'], buscas: ['Caneca maromba', 'Camiseta maromba', 'Kit whey protein creatina', 'Pré-treino Max Titanium', 'Camiseta dry fit'], exige: ['balestrin'], exigePorBusca: true, produtoProprio: true, temas: ['fitness', 'roca'] },
+    { nome: 'Renato Cariani', apelidos: ['renato cariani', 'cariani'], legenda: ['cariane'], buscas: ['Caneca Renato Cariani', 'Camiseta Renato Cariani', 'Caneca maromba', 'Kit whey protein creatina'], exige: ['cariani'], exigePorBusca: true, produtoProprio: true, temas: ['fitness'] },
   ];
 
   // chaves: palavras que indicam o assunto | buscas: [texto da busca, palavras exigidas]
@@ -136,7 +153,9 @@
     },
     'geopolitica': {
       nome: 'Geopolítica',
-      chaves: ['geopolitic*', 'guerra*', 'europa', 'europeu*', 'europeia*', 'china', 'chines*', 'russia', 'russo*', 'eua', 'estados unidos', 'otan', 'nato', 'israel', 'ira', 'ucrania', 'imigra*', 'imigrante*', 'oriente medio', 'crise mundial', 'continente', 'trump', 'putin', 'palestina', 'gaza', 'venezuela', 'militar*', 'marinha', 'exercito', 'forcas armadas', 'defesa', 'nuclear', 'missil*', 'misseis'],
+      // 1.23.7: + Mercosul/BRICS/acordo comercial (Oliver Stuenkel 08/12: "O Mercosul está rachando?") e mapa-múndi
+      chaves: ['geopolitic*', 'guerra*', 'europa', 'europeu*', 'europeia*', 'china', 'chines*', 'russia', 'russo*', 'eua', 'estados unidos', 'otan', 'nato', 'israel', 'ira', 'ucrania', 'imigra*', 'imigrante*', 'oriente medio', 'crise mundial', 'continente', 'trump', 'putin', 'palestina', 'gaza', 'venezuela', 'militar*', 'marinha', 'exercito', 'forcas armadas', 'defesa', 'nuclear', 'missil*', 'misseis',
+        'mercosul', 'brics', 'acordo comercial', 'acordos comerciais', 'uniao europeia', 'tarifa*', 'tarifaco', 'diplomac*', 'diplomat*', 'relacoes internacionais', 'itamaraty', 'argentina', 'paraguai', 'uruguai', 'america latina', 'globalis*'],
       buscas: [
         ['Livro geopolítica', [['livro', 'box'], ['geopolitic*']]],
         ['Atlas geográfico', [['atlas']]],
@@ -144,6 +163,9 @@
         ['Livro história da Europa', [['livro'], ['europa', 'europeu*', 'europeia*']]],
         ['Livro China', [['livro'], ['china', 'chines*']]],
         ['Globo terrestre', [['globo']], ['tv', 'televisao']],
+        ['Mapa mundi', [['mapa'], ['mundi', 'mundo']], ['adesivo de parede']],
+        // "Livro diplomacia" (e não "relações internacionais": "relações" é falado em qualquer papo e passava como assunto falado)
+        ['Livro diplomacia', [['livro'], ['diplomac*', 'relacoes internacionais', 'kissinger']]],
       ],
     },
     'historia': {
@@ -298,11 +320,18 @@
     },
     'fitness': {
       nome: 'Treino / Academia',
-      chaves: ['academia', 'treino*', 'musculacao', 'dieta*', 'suplement*', 'whey', 'creatina', 'fisiculturis*', 'hipertrofia', 'maromba'],
+      // 1.23.7: mais produto (corte do Balestrin): só 3 buscas repetiam o mesmo produto em todos os cortes do episódio
+      chaves: ['academia', 'treino*', 'musculacao', 'dieta*', 'suplement*', 'whey', 'creatina', 'fisiculturis*', 'hipertrofia', 'maromba', 'marombeir*', 'shape', 'bodybuild*', 'supino', 'agachamento*', 'anabolizant*', 'olympia'],
       buscas: [
         ['Creatina', [['creatina']]],
         ['Whey protein', [['whey']]],
         ['Coqueteleira', [['coqueteleira']]],
+        ['Pré-treino', [['pre treino', 'pretreino']]],
+        ['Caneca maromba', [['caneca'], ['maromba', 'academia', 'fitness', 'musculacao', 'treino']]],
+        ['Camiseta maromba', [['camiseta*'], ['maromba', 'academia', 'fitness', 'dry', 'treino']]],
+        ['Cinto de musculação', [['cinto'], ['musculacao', 'academia', 'lombar', 'levantamento', 'agachamento']]],
+        ['Kit halteres', [['halter*', 'dumbbell*']]],
+        ['Livro musculação', [['livro'], ['musculacao', 'hipertrofia', 'treino*', 'fisiculturis*']]],
       ],
     },
     'nutricao': {
@@ -344,6 +373,36 @@
         ['Kit churrasco', [['churrasco']]],
         ['Livro de receitas', [['livro'], ['receita*', 'culinaria', 'cozinha']]],
         ['Faca de chef', [['faca'], ['chef', 'cozinha']]],
+      ],
+    },
+    // 1.23.7: SÍTIO / ROÇA (Mascka e Balestrin, 08/12: cortes do Talk Flow só falam de sítio, galinha, pavão, horta).
+    // As buscas usam palavras que eles FALAM ("galinha", "ovos", "bota", "trator"): só entra o que foi falado.
+    'roca': {
+      nome: 'Sítio / Roça',
+      chaves: ['sitio', 'sitios', 'fazenda*', 'fazendeir*', 'roca', 'rocas', 'chacara*', 'galinha*', 'galinheiro*', 'pintinho*', 'ovos caipira', 'pato', 'patos', 'ganso*', 'pavao', 'pavoes', 'vaca', 'vacas', 'boi', 'bois', 'boiada', 'gado', 'bezerr*', 'cavalo*', 'egua', 'eguas', 'trator*', 'plantac*', 'plantio', 'colheita*', 'lavoura*', 'horta', 'hortas', 'pomar', 'pasto', 'curral', 'agro', 'agronegocio', 'agropecuari*', 'pecuari*', 'hectare*', 'alqueire*', 'racao', 'granja*'],
+      buscas: [
+        ['Chocadeira de ovos', [['chocadeira']]],
+        ['Comedouro para galinha', [['comedouro', 'bebedouro'], ['galinha*', 'ave', 'aves', 'frango*', 'pintinho*']]],
+        ['Miniatura trator', [['miniatura', 'brinquedo', 'escala', 'carrinho'], ['trator*']]],
+        ['Botina de couro', [['botina', 'bota'], ['couro', 'country', 'rodeio', 'campo', 'trabalho']], ['feminina', 'feminino', 'infantil']],
+        // (sem "Bota de borracha" e "Rede de descanso": "bota aí" e "rede social" contavam como falado)
+        ['Chapéu country', [['chapeu'], ['country', 'cowboy', 'boiadeiro', 'rodeio', 'palha']], ['infantil', 'fantasia']],
+        ['Kit sementes de horta', [['semente*'], ['horta*', 'hortalica*', 'legume*', 'verdura*']]],
+        ['Kit ferramentas de jardinagem', [['jardinagem', 'jardim'], ['kit', 'ferramenta*', 'jogo']]],
+        ['Repelente de insetos', [['repelente']]],
+      ],
+    },
+    // 1.23.7: MISTÉRIO / OCULTO / CONSPIRAÇÃO (Daniel Lopez 10/12: "Quais maluquices tão rolando no mundo?")
+    'misterio': {
+      nome: 'Mistério / Oculto',
+      chaves: ['conspirac*', 'sociedade secreta', 'sociedades secretas', 'maconaria', 'macom', 'macons', 'maconic*', 'illuminati', 'iluminati', 'ocult*', 'esoteric*', 'nova ordem mundial', 'apocalipse', 'profecia*', 'anticristo', 'fim do mundo', 'fim dos tempos', 'demonio*', 'exorcis*', 'satan*', 'bruxaria', 'nefilim', 'nephilim', 'enoque', 'templari*', 'operac* psicologic*', 'guerra psicologica', 'controle mental', 'mk ultra', 'mkultra', 'psicografia'],
+      buscas: [
+        ['Livro sociedade secreta', [['livro'], ['sociedade* secreta*', 'maconaria', 'illuminati', 'templari*']]],
+        ['Livro maçonaria', [['livro'], ['maconaria', 'macon*']]],
+        ['Livro de Enoque', [['enoque']]],
+        ['Livro Apocalipse', [['livro'], ['apocalipse']]],
+        ['Livro teoria da conspiração', [['livro'], ['conspirac*']]],
+        ['1984 George Orwell', [['1984'], ['orwell']]],
       ],
     },
   };
@@ -398,6 +457,8 @@
     { chaves: ['caneta* emagrec*', 'caneta* de emagrec*', 'canetinha* emagrec*', 'ozempic', 'mounjaro', 'semaglutida', 'tirzepatida', 'wegovy', 'emagrec*', 'obesidade'], buscas: [['Livro emagrecimento', [['livro'], ['emagrec*', 'obesidade', 'peso']]], ['Balança de bioimpedância', [['balanca'], ['bioimpedancia', 'corporal']]]] },
     { chaves: ['vitamina*', 'suplement*', 'magnesio', 'omega 3', 'zinco'], buscas: [['Vitamina D3', [['vitamina d']]], ['Magnésio suplemento', [['magnesio']]], ['Ômega 3', [['omega']]]] },
     { chaves: ['academia', 'treino*', 'musculacao', 'dieta*', 'whey', 'creatina'], buscas: [['Creatina', [['creatina']]], ['Whey protein', [['whey']]]] },
+    // 1.23.7: criação de galinha no sítio (Mascka/Balestrin: "galinha" 70× num corte só)
+    { chaves: ['galinha*', 'galinheiro*', 'pintinho*', 'ovos caipira', 'chocar', 'granja*', 'codorna*'], buscas: [['Chocadeira de ovos', [['chocadeira']]], ['Comedouro para galinha', [['comedouro', 'bebedouro'], ['galinha*', 'ave', 'aves', 'frango*', 'pintinho*']]]] },
     { chaves: ['guerra mundial', 'nazis*', 'hitler', 'segunda guerra'], buscas: [['Livro Segunda Guerra Mundial', [['livro'], ['segunda guerra', 'guerra mundial']]]] },
     { chaves: ['crime*', 'faccao', 'faccoes', 'pcc', 'comando vermelho', 'trafic*', 'seguranca publica'], buscas: [['Livro crime organizado', [['livro'], ['crime', 'faccao', 'pcc', 'trafico']]]] },
   ];
@@ -558,7 +619,7 @@
     // e com as palavras INTEIRAS; frase de enchimento ("dois minutos", "consegue parar", "ponto de vista") fica de fora
     const extras = expressoesDaFala(texto).filter(x => x.n >= 3 && !ehFraseVazia(x.frase) && !cobertas.some(c => norm(c.replace(/\*/g, '')) === x.frase)).slice(0, 3).map(x => {
       const fortes = palavrasFortes(x.frase);
-      return { n: x.n, expressao: true, chaves: [x.frase], tempo: momentoNaFala(limpos, [x.frase]), buscas: [['livro ' + x.frase, [['livro', 'livros'], ...fortes.map(w => [w, w + 's'])]]] };
+      return { n: x.n, expressao: true, chaves: [x.frase], tempo: momentoNaFala(limpos, [x.frase]), buscas: [[(/^livros? /.test(x.frase) ? '' : 'livro ') + x.frase, [['livro', 'livros'], ...fortes.map(w => [w, w + 's'])]]] };
     });
     return [...extras, ...out.slice(0, 8)];
   }
@@ -638,6 +699,9 @@
     return { nomes: [...new Set(nomes)].slice(0, 4), tema, apelidos };
   }
   const nomeDoEpisodio = t => nomesDoEpisodio(t).nomes[0] || null;
+  // título de EPISÓDIO inteiro, não de corte ("DANIEL LOPEZ - Flow #622", "X + Y - Special Talks"): é o caso da live
+  // depois de terminar (pós-live), que não tem o "ASSISTA COMPLETO" na descrição
+  const pareceEpisodio = t => { const s = String(t || '').trim(); return /\s[-–|]\s*[^-–|]*#\s*\d{1,4}\s*$/.test(s) || /\s[-–|]\s*special talks\s*$/i.test(s); };
 
   // "EDU FALASCHI" -> "Edu Falaschi" (para procurar na Wikipédia)
   const titulo1 = n => n.toLowerCase().replace(/(^|\s|-)(\p{L})/gu, (m, a, b) => a + b.toUpperCase())
@@ -750,7 +814,8 @@
     // "futebol" (→ "Álbum Copa do Mundo") num corte sobre comprar carro (07/12)
     const forte = temas.filter(t => t.doCorte || t.fora >= 2);
     if (!forte.length) for (const t of temas) if (t.fora >= 1) forte.push(t);
-    const nomesConv = convidados.flatMap(c => [...(c.apelidos || []), norm(c.nome)]).join(' ').split(' ');
+    // 1.23.7: "legenda" = como a legenda automática escreve o nome ("Mascka" sai "masca"/"máscara"): não vira "livro mascara"
+    const nomesConv = convidados.flatMap(c => [...(c.apelidos || []), norm(c.nome), ...(c.legenda || [])]).join(' ').split(' ');
     const nomesCit = citados.flatMap(c => [...c.apelidos, ...(c.curtos || [])]).join(' ').split(' ');
     const temasFinais = forte.slice(0, 3);
     const jaNoAssunto = w => temasFinais.some(t => temAlgum(w, TEMAS[t.id].chaves));
@@ -899,8 +964,11 @@
     return out;
   }
   // quantas vezes os termos aparecem no texto (termo com * = começa com)
+  // (o texto normalizado fica guardado: num episódio inteiro de 3 h o mesmo texto era normalizado centenas de vezes, ~5 s travado)
+  let _freqTexto = null, _freqNorm = '';
   function frequencia(texto, termos) {
-    const t = ' ' + norm(texto) + ' ';
+    if (texto !== _freqTexto) { _freqTexto = texto; _freqNorm = ' ' + norm(texto) + ' '; }
+    const t = _freqNorm;
     let n = 0;
     for (const termo of termos) { const re = reTermo(termo); if (re) n += (t.match(re) || []).length; }
     return n;
@@ -957,7 +1025,8 @@
   }
   // LIVROS CITADOS na fala: o que vem depois de "o livro", "livro chamado", "o livro do professor Fulano"… até a pontuação.
   // (o fim "(?=\s|$)" no lugar de \b é de propósito: \b não funciona depois de letra com acento, e "é escrava" passava)
-  const INICIO_RUIM = /^(que|e|é|foi|um|uma|isso|esse|essa|dele|dela|meu|minha|seu|sua|novo|nova|inteiro|todo|toda|aqui|ali|lá|né|tá|pra|para|de|do|da|dos|das|no|na|em|nos|nas|ele|ela|eu|você|vc|aí|então|mas|só|também|tem|teve|era|está)(?=\s|$)/i;
+  // 1.23.7: + "mais/muito/ser/interessante/nessa…" ("o livro mais antigo da Bíblia" virava a busca "livro mais antigo da")
+  const INICIO_RUIM = /^(que|e|é|foi|um|uma|isso|esse|essa|dele|dela|meu|minha|seu|sua|novo|nova|inteiro|todo|toda|aqui|ali|lá|né|tá|pra|para|de|do|da|dos|das|no|na|em|nos|nas|ele|ela|eu|você|vc|aí|então|mas|só|também|tem|teve|era|está|ser|mais|menos|muito|muita|bem|bom|boa|ótimo|otimo|excelente|incrível|incrivel|interessante|importante|famoso|famosa|aparece|apareceu|nessa|nesse|naquele|naquela|assim|daquele|daquela|sagrado|sagrados|canônico|canonico|apócrifo|apocrifo|[a-zà-ú]+mente)(?=\s|$)/i;
   const AUTOR_ANTES = /^(?:d[oae]s?\s+)(?:(?:professor|professora|prof|economista|autor|autora|escritor|escritora|filósofo|filosofo|historiador|historiadora|jornalista|doutor|doutora|dr|dra)\.?\s+)?((?:[A-ZÁÉÍÓÚÂÊÔÃÕ][\wÀ-ú'’-]+)(?:\s+(?:d[aeo]s?\s+)?[A-ZÁÉÍÓÚÂÊÔÃÕ][\wÀ-ú'’-]+){0,3})/;
   // nome de autor pela raiz, para aguentar erro da transcrição ("Fiore" acha "Fiori", "Arrigo" acha "Arrighi")
   const raizNome = w => (w.length >= 5 ? w.slice(0, Math.max(4, Math.min(5, w.length - 1))) + '*' : w);
@@ -1130,8 +1199,11 @@
     }
     const ehDeJogo = a => jogos.some(j => j.chaves.some(k => k.includes(' ') && tem(a.buscas[0][0], k)));
     // ASSUNTOS DA FALA: o que o corte mais repete, cada um com o momento em que é falado
+    // 1.23.7: expressão com o nome do convidado ("estilo masca", legenda do "Mascka") não vira "livro estilo masca"
+    const nomesDosConv = new Set((det.convidados || []).flatMap(c => [...(c.apelidos || []), norm(c.nome), ...(c.legenda || [])]).join(' ').split(' ').filter(w => w.length >= 4));
     for (const a of det.assuntos || []) {
       if (a.expressao && ehDeJogo(a)) continue; // "livro nintendo switch": o jogo/console já entrou acima
+      if (a.expressao && norm(a.chaves[0]).split(' ').some(w => nomesDosConv.has(w))) continue;
       for (const [b, exige, recusa] of a.buscas.slice(0, a.n >= 10 ? 2 : 1)) {
         // expressão solta (sem dicionário) continua exigindo "livro" no nome do produto ("hello kitty" virava mochila)
         fila.push({ busca: b, exige: a.expressao ? exige : semLivro(exige), recusa: [...(recusa || []), ...(ehBuscaDeLivro(b) || exige.some(g => g.includes('livro')) ? RECUSA_LIVRO : [])], origem: 'fala', rotulo: 'assunto da fala', chaves: a.chaves, tempo: a.tempo });
@@ -1146,8 +1218,11 @@
       // trazia "Kit de conduíte", brinco de aço e livro de UTI (Erik 02/12). E vale a palavra INTEIRA, sem raiz solta.
       // personagem do jogo citado (Jason e Lucia do GTA 6) não vira "livro jason"/"livro lucia"
       const personagem = w => jogos.some(j => (j.personagens || []).includes(w));
+      // 1.23.7: nome de convidado conhecido (mesmo sem ser deste episódio) não vira "livro masca"/"livro balestrin":
+      // quando ele é convidado, os produtos dele já entram pela lista CONVIDADOS
+      const nomeDeConvidado = w => CONVIDADOS.some(c => [...c.apelidos, ...(c.legenda || [])].some(a => a.split(' ').includes(w)));
       // primeiro nome sozinho ("Flávio", "Eduardo") é de muita gente: "livro flavio" trouxe "Guerra dos Judeus - Flávio Josefo"
-      for (const w of (det.fala || []).filter(w => !emExpressao(w) && !GENERICAS.has(w) && !PRIMEIROS_NOMES.has(w) && !personagem(w) && ehNomeProprio(w, det.segsFala)).slice(0, 3)) {
+      for (const w of (det.fala || []).filter(w => !emExpressao(w) && !GENERICAS.has(w) && !PRIMEIROS_NOMES.has(w) && !personagem(w) && !nomeDeConvidado(w) && ehNomeProprio(w, det.segsFala)).slice(0, 3)) {
         // só a busca "livro <nome>" (a busca solta pelo nome trazia "Camisa Seleção Brasil", "Árvore de Natal")
         const ex = [[w, w + 's']];
         fila.push({ busca: 'livro ' + w, exige: ex, recusa: RECUSA_LIVRO, origem: 'fala', rotulo: 'palavra mais falada', chaves: [w], tempo: momentoNaFala(det.segsFala || [], [w]) });
@@ -1313,7 +1388,16 @@
   // (cada um termina onde começa o próximo). Se os produtos não bastarem para cobrir o vídeo
   // todo (cada um cobre no máximo 60 s), os buracos que sobram ficam iguais entre si.
   const TEMPO_MAX = 60, TEMPO_MIN = 16;
-  function produtosParaCobrir(duracao) { return Math.max(1, Math.ceil((Math.floor(duracao) - 1 - 30) / TEMPO_MAX)); }
+  // O Studio aceita no máximo 30 produtos por vídeo. Episódio inteiro (live depois de terminar, 2–3 h) nunca fica
+  // todo coberto: o "faltam" para no limite (antes pedia 150+ produtos num vídeo de 3 h).
+  const LIMITE_STUDIO = 30;
+  const produtosSemLimite = duracao => Math.max(1, Math.ceil((Math.floor(duracao) - 1 - 30) / TEMPO_MAX));
+  function produtosParaCobrir(duracao) { return Math.min(LIMITE_STUDIO, produtosSemLimite(duracao)); }
+  const videoLongo = duracao => Number.isFinite(duracao) && produtosSemLimite(duracao) > LIMITE_STUDIO;
+  // texto do "faltam": vídeo normal = para cobrir tudo; vídeo longo = até o limite do Studio
+  const textoFaltam = (n, duracao) => (videoLongo(duracao)
+    ? 'Vídeo longo: dá para pôr mais ' + n + ' produto(s) (o Studio aceita até ' + LIMITE_STUDIO + ').'
+    : 'Faltam ' + n + ' produto(s) para cobrir o vídeo todo sem buraco.');
   function planoDeTempos(duracao, n) {
     if (!Number.isFinite(duracao) || n < 1) throw Error('Duração do vídeo não encontrada.');
     const fim = Math.floor(duracao) - 1; // o Studio corta no último segundo inteiro
@@ -1392,10 +1476,20 @@
   }
   function cobertura(plano, duracao) {
     const coberto = plano.reduce((t, p) => t + (p.fim - p.inicio), 0);
-    return { coberto, total: Math.max(0, Math.floor(duracao) - 1 - 30), faltaProdutos: Math.max(0, produtosParaCobrir(duracao) - plano.length) };
+    return { coberto, total: Math.max(0, Math.floor(duracao) - 1 - 30), duracao, faltaProdutos: Math.max(0, produtosParaCobrir(duracao) - plano.length) };
   }
 
   const mmss = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+  // Texto do campo de horário do editor de tempos: m:ss:quadro (ou h:mm:ss:quadro em vídeo de 1 hora ou mais).
+  // 1.23.7: em 0:30 vai "0:30:15" (meio segundo depois): com "0:30:00" o Studio às vezes arredondava para 0:29,9 e
+  // recusava ("Não é possível adicionar nos primeiros 30 segundos") — Erik 08/12: "tem vez que entra e tem vez que não".
+  function valorDoCursor(seg, quadro) {
+    const ini = Math.round(seg);
+    const q = String(quadro ?? (ini <= 30 ? 15 : 0)).padStart(2, '0');
+    return ini >= 3600
+      ? Math.floor(ini / 3600) + ':' + String(Math.floor(ini % 3600 / 60)).padStart(2, '0') + ':' + String(ini % 60).padStart(2, '0') + ':' + q
+      : Math.floor(ini / 60) + ':' + String(ini % 60).padStart(2, '0') + ':' + q;
+  }
 
   // MODO AUTOMÁTICO: o vídeo foi aberto por uma lista com "?pf-auto=1"? Devolve o id do vídeo (ou null).
   // O Studio APAGA o "?pf-auto=1" do endereço logo ao abrir (e um "#" vira outra página, "Ops! Algo deu errado"),
@@ -1413,6 +1507,12 @@
   function linkDeAtualizacao(base, versao, agora = Date.now()) {
     const v = /^\d+(\.\d+){1,3}$/.test(String(versao || '')) ? String(versao) : String(agora);
     return String(base).split('?')[0] + '?v=' + v;
+  }
+  // 1.23.6: o "?v=" NÃO bastou (o GitHub ignora o "?" e entrega a cópia guardada). O link pelo CÓDIGO da publicação
+  // (commit) é sempre o arquivo certo, na hora. A API diz qual é o último código.
+  const URL_ULTIMO_COMMIT = 'https://api.github.com/repos/erikbrasil/produtos-flow/commits/main';
+  function linkDoCommit(sha) {
+    return /^[0-9a-f]{40}$/.test(String(sha || '')) ? 'https://raw.githubusercontent.com/erikbrasil/produtos-flow/' + sha + '/produtos-flow.user.js' : null;
   }
 
   // ===================== APRENDER COM AS VENDAS (1.23.0) =====================
@@ -1493,7 +1593,7 @@
   }
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { linkDeAtualizacao, nomesDoTeste, semOsDoTeste, pedidoDaLista, numeroBR, lerLinhasVendas, juntarVendas, vendaDoProduto, buscaDoNome, vendidosQueValem, coringasDeVenda, urlVendas, pontosVenda, planoQueCabe, planoNosLivres, ehNomeProprio,pastaDoEndereco, itensDaListagem, urlDoEndereco, versaoMaior, aprovadosQueValem, acharTranscricaoNaPasta, conferirDuracao, pedidoChatGPT, lerRespostaChatGPT, lerArquivoTranscricao, nomesNoCorte, planoPorFala, assuntosDaFala, expressoesDaFala, semPropaganda, MAPA_FALA, livrosCitados, momentoNaFala, atribuirTrechos, palavrasDaFala, frequencia, palavrasDoTitulo, produtosParaCobrir, cobertura, ehPessoa, repetido, CITADOS, CORINGAS_PADRAO, norm, tem, detectar, planoDeBuscas, aceita, escolher, planoDeTempos, linkEpisodio, nomeDoEpisodio, nomesDoEpisodio, titulo1, limparDescricao, lerExtras, CONVIDADOS, TEMAS, INDISPONIVEL };
+    module.exports = { pareceEpisodio, videoLongo, textoFaltam, LIMITE_STUDIO, valorDoCursor, linkDoCommit, linkDeAtualizacao, nomesDoTeste, semOsDoTeste, pedidoDaLista, numeroBR, lerLinhasVendas, juntarVendas, vendaDoProduto, buscaDoNome, vendidosQueValem, coringasDeVenda, urlVendas, pontosVenda, planoQueCabe, planoNosLivres, ehNomeProprio,pastaDoEndereco, itensDaListagem, urlDoEndereco, versaoMaior, aprovadosQueValem, acharTranscricaoNaPasta, conferirDuracao, pedidoChatGPT, lerRespostaChatGPT, lerArquivoTranscricao, nomesNoCorte, planoPorFala, assuntosDaFala, expressoesDaFala, semPropaganda, MAPA_FALA, livrosCitados, momentoNaFala, atribuirTrechos, palavrasDaFala, frequencia, palavrasDoTitulo, produtosParaCobrir, cobertura, ehPessoa, repetido, CITADOS, CORINGAS_PADRAO, norm, tem, detectar, planoDeBuscas, aceita, escolher, planoDeTempos, linkEpisodio, nomeDoEpisodio, nomesDoEpisodio, titulo1, limparDescricao, lerExtras, CONVIDADOS, TEMAS, INDISPONIVEL };
     return;
   }
 
@@ -1785,11 +1885,14 @@
           const esperar = true;
           if (GM_getValue('pf-ir-legenda-espera', '') !== '1') { GM_setValue('pf-ir-legenda-espera', '1'); GM_setValue('pf-ir-legenda', id); GM_setValue('pf-ir-legenda-t0', t0); }
           if (esperar && Date.now() - t0 < 15 * 60000) {
-            for (let i = 30; i > 0; i -= 5) { if (parar) { GM_setValue('pf-ir-legenda', ''); throw Error('Parado por você.'); } status('Esperando a legenda do YouTube… nova tentativa em ' + i + ' s (' + mmss((Date.now() - t0) / 1000) + ' esperando)'); await espera(5000); }
-            await irPara(null); // recarrega
-            return;
-          }
-          e.message = esperar ? 'a legenda não ficou pronta em 15 minutos' : 'o YouTube ainda estava gerando a legenda';
+            // episódio inteiro logo depois da live: a legenda pode levar horas. Dá para seguir sem ela (título + palavras
+            // digitadas) em vez de esperar os 15 min (antes o ■ Parar deixava a pessoa presa na página de Idiomas)
+            let semEsperar = false;
+            acoes(btn('Seguir sem a legenda', () => { semEsperar = true; status('Seguindo sem a legenda…'); }, 'sec'), btn('■ Parar', () => { parar = true; status('Parando…'); }, 'perigo'));
+            for (let i = 30; i > 0 && !semEsperar; i--) { if (parar) { GM_setValue('pf-ir-legenda', ''); throw Error('Parado por você.'); } status('Esperando a legenda do YouTube… nova tentativa em ' + i + ' s (' + mmss((Date.now() - t0) / 1000) + ' esperando). Para não esperar, clique em "Seguir sem a legenda".'); await espera(1000); }
+            if (!semEsperar) { await irPara(null); return; } // recarrega
+            e.message = 'você mandou seguir sem esperar a legenda';
+          } else e.message = esperar ? 'a legenda não ficou pronta em 15 minutos' : 'o YouTube ainda estava gerando a legenda';
         }
         GM_setValue('pf-legenda-falhou', JSON.stringify({ id, motivo: e.message, t: Date.now() }));
         if (veioDeDetalhes || GM_getValue('pf-ir-legenda-espera', '') === '1') { status('Legenda: ' + e.message + '. Voltando para Detalhes para seguir pelo título…'); return await voltar(); }
@@ -1806,6 +1909,8 @@
     if (idEp) {
       tituloEpisodio = await tituloDoEpisodio(idEp).catch(e => { registrar('Não consegui ler o episódio completo: ' + e.message); return ''; });
     }
+    // o vídeo É o episódio inteiro (ex.: a live, depois de terminar): o próprio título diz quem são os convidados
+    if (!tituloEpisodio && pareceEpisodio(titulo)) { tituloEpisodio = titulo; registrar('Este vídeo é o episódio inteiro: uso o título para achar os convidados.'); }
     // convidado que não está na lista: procura a profissão dele na Wikipédia (sem IA)
     // fala do corte (legenda automática) → assuntos centrais
     let transcricao = '', segs = null, motivoLegenda = '';
@@ -1941,7 +2046,7 @@
     let alvo = cfg.alvo;
     if (cfg.auto && Number.isFinite(duracaoVideo)) {
       alvo = Math.min(cfg.maximo, Math.max(cfg.minimo, produtosParaCobrir(duracaoVideo)));
-      registrar('Vídeo de ' + mmss(duracaoVideo) + ': para cobrir tudo precisa de ' + produtosParaCobrir(duracaoVideo) + ' produto(s); vou buscar ' + alvo + '.');
+      registrar('Vídeo de ' + mmss(duracaoVideo) + (videoLongo(duracaoVideo) ? ': vídeo longo, o Studio aceita até ' + LIMITE_STUDIO + ' produtos' : ': para cobrir tudo precisa de ' + produtosParaCobrir(duracaoVideo) + ' produto(s)') + '; vou buscar ' + alvo + '.');
     }
     // vídeo curto: não sugere mais produtos do que cabem com tempo (cada tempo precisa de pelo menos 16 s depois de 0:30)
     if (Number.isFinite(duracaoVideo)) {
@@ -2163,7 +2268,7 @@
     registrar('Duração ' + mmss(duracao) + ' — ' + plano.length + ' tempo(s) para pôr' + (jaTinham ? ' (' + jaTinham + ' já tinham tempo, vou pular)' : '') + '.');
     const cob = cobertura(cobrem, duracao);
     ultimaCobertura = cob;
-    registrar(cob.faltaProdutos ? 'Atenção: ' + linhas.length + ' produtos cobrem ' + mmss(cob.coberto) + ' de ' + mmss(cob.total) + '. Para não sobrar buraco, faltam ' + cob.faltaProdutos + ' produto(s).' : 'Os tempos cobrem o vídeo todo, sem buraco.');
+    registrar(cob.faltaProdutos ? 'Atenção: ' + linhas.length + ' produtos cobrem ' + mmss(cob.coberto) + ' de ' + mmss(cob.total) + '. ' + textoFaltam(cob.faltaProdutos, duracao) : videoLongo(duracao) ? 'Vídeo longo: ' + linhas.length + ' produtos (o limite do Studio), colados a partir de 0:30.' : 'Os tempos cobrem o vídeo todo, sem buraco.');
 
     // de trás para frente: o Studio corta um intervalo novo no começo do próximo
     const naoConfirmados = [];
@@ -2174,46 +2279,61 @@
       let linha = acharLinha(lk);
       if (!linha) throw Error('Não achei mais a linha do produto ' + (lk + 1) + ' (' + (nomes[lk] || '?') + ').');
       if (linha.marcado) { registrar('Já tinha tempo, pulei: ' + linha.nome.slice(0, 60)); continue; }
-      const ini = Math.round(passo.inicio);
-      // vídeo de 1 hora ou mais: h:mm:ss:quadro (antes ia "75:00:00" e o cursor não andava)
-      const valor = ini >= 3600
-        ? Math.floor(ini / 3600) + ':' + String(Math.floor(ini % 3600 / 60)).padStart(2, '0') + ':' + String(ini % 60).padStart(2, '0') + ':00'
-        : Math.floor(ini / 60) + ':' + String(ini % 60).padStart(2, '0') + ':00';
-      cursor.focus();
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(cursor, valor);
-      cursor.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
-      for (const tipo of ['keydown', 'keyup']) cursor.dispatchEvent(new KeyboardEvent(tipo, { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true }));
-      cursor.dispatchEvent(new Event('change', { bubbles: true })); cursor.blur();
-      // confere se o cursor chegou: pelo texto da agulha (m:ss:quadro ou h:mm:ss:quadro); sem agulha, pelo vídeo do editor
-      const ondeEsta = () => {
-        const m = /^(?:(\d+):)?(\d+):([0-5]\d):(\d+)$/.exec((cabeca?.textContent || '').trim());
-        if (m) return Number(m[1] || 0) * 3600 + Number(m[2]) * 60 + Number(m[3]);
-        const v = todos('video', painel).find(x => x.duration > 0 && Number.isFinite(x.currentTime));
-        return v ? v.currentTime : null;
+      let ini = Math.round(passo.inicio);
+      // vídeo de 1 hora ou mais: h:mm:ss:quadro (antes ia "75:00:00" e o cursor não andava); em 0:30 vai "0:30:15"
+      const moverCursor = async (valor, alvo) => {
+        cursor.focus();
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(cursor, valor);
+        cursor.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+        for (const tipo of ['keydown', 'keyup']) cursor.dispatchEvent(new KeyboardEvent(tipo, { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true }));
+        cursor.dispatchEvent(new Event('change', { bubbles: true })); cursor.blur();
+        // confere se o cursor chegou: pelo texto da agulha (m:ss:quadro ou h:mm:ss:quadro); sem agulha, pelo vídeo do editor
+        const ondeEsta = () => {
+          const m = /^(?:(\d+):)?(\d+):([0-5]\d):(\d+)$/.exec((cabeca?.textContent || '').trim());
+          if (m) return Number(m[1] || 0) * 3600 + Number(m[2]) * 60 + Number(m[3]);
+          const v = todos('video', painel).find(x => x.duration > 0 && Number.isFinite(x.currentTime));
+          return v ? v.currentTime : null;
+        };
+        let posicionou = false, semComoConferir = true;
+        for (let i = 0; i < 30; i++) {
+          await espera(100);
+          const pos = ondeEsta();
+          if (pos === null) continue;
+          semComoConferir = false;
+          if (Math.abs(pos - alvo) < 1) { posicionou = true; break; }
+        }
+        if (semComoConferir) { posicionou = true; registrar('Aviso: não consegui conferir onde o cursor parou (' + mmss(alvo) + '). Confira esse tempo na Parada 2.'); }
+        if (!posicionou) throw Error('O Studio não moveu o cursor para ' + mmss(alvo) + '. Nenhum tempo foi colocado nesse ponto.');
       };
-      let posicionou = false, semComoConferir = true;
-      for (let i = 0; i < 30; i++) {
-        await espera(100);
-        const pos = ondeEsta();
-        if (pos === null) continue;
-        semComoConferir = false;
-        if (Math.abs(pos - ini) < 1) { posicionou = true; break; }
-      }
-      if (semComoConferir) { posicionou = true; registrar('Aviso: não consegui conferir onde o cursor parou (' + mmss(ini) + '). Confira esse tempo na Parada 2.'); }
-      if (!posicionou) throw Error('O Studio não moveu o cursor para ' + mmss(ini) + '. Nenhum tempo foi colocado nesse ponto.');
+      await moverCursor(valorDoCursor(ini), ini);
       linha = acharLinha(lk);
       if (!linha || linha.marcado) throw Error('A linha do produto ' + (lk + 1) + ' mudou durante a operação.');
       const intervalosNaTela = () => raizes(painel).map(r => (r.textContent || '')).join(' ').match(/\d+:\d{2}(?::\d{2})?\s*[-–]\s*\d+:\d{2}/g)?.length || 0;
-      const antes = intervalosNaTela();
-      linha.add.scrollIntoView({ block: 'center' });
-      await humano();
-      linha.add.click();
-      let feito = null;
-      for (let i = 0; i < 60; i++) {
-        await espera(100);
-        const l = acharLinha(lk);
-        if (l && l.marcado) { feito = l; break; }
-        if (intervalosNaTela() > antes) { feito = l || linha; break; } // o Studio pôs o intervalo, mesmo que a linha não mostre
+      const clicarEsperar = async () => {
+        const antes = intervalosNaTela();
+        linha.add.scrollIntoView({ block: 'center' });
+        await humano();
+        linha.add.click();
+        for (let i = 0; i < 60; i++) {
+          await espera(100);
+          const l = acharLinha(lk);
+          if (l && l.marcado) return l;
+          if (intervalosNaTela() > antes) return l || linha; // o Studio pôs o intervalo, mesmo que a linha não mostre
+          // o Studio recusou por estar nos 30 primeiros segundos: não adianta esperar (só depois de ~1 s, para não
+          // confundir com um aviso que já estava na tela antes do clique)
+          if (i >= 8 && l && /primeiros 30 segundos|first 30 seconds/i.test((l.escopo || l.add).innerText || '')) return null;
+        }
+        return null;
+      };
+      let feito = await clicarEsperar();
+      // 1.23.7: recusou "nos primeiros 30 segundos"? Anda o cursor para 0:31 e tenta UMA vez de novo
+      const linhaAgora = acharLinha(lk);
+      if (!feito && ini <= 31 && linhaAgora && !linhaAgora.marcado && /primeiros 30 segundos|first 30 seconds/i.test((linhaAgora.escopo || linhaAgora.add).innerText || '')) {
+        registrar('O Studio recusou 0:30 ("primeiros 30 segundos"): tentei de novo em 0:31 — ' + linha.nome.slice(0, 50));
+        ini = 31;
+        await moverCursor(valorDoCursor(31, 0), 31);
+        linha = linhaAgora;
+        feito = await clicarEsperar();
       }
       if (!feito) { naoConfirmados.push(linha.nome); registrar('Atenção: o Studio não confirmou o tempo de "' + linha.nome.slice(0, 60) + '". Não repeti o clique; confira esse na Parada 2.'); continue; }
       const iv = feito.intervalo;
@@ -3017,12 +3137,30 @@
     for (let i = 0; i < 3; i++) if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) > (pb[i] || 0);
     return false;
   }
-  function versaoNoGitHub() {
+  function pedirGM(url, headers) {
     return new Promise((ok, erro) => GM_xmlhttpRequest({
-      method: 'GET', url: URL_SCRIPT + '?t=' + Date.now(), timeout: 10000,
-      onload: r => { const m = /@version\s+([\d.]+)/.exec(r.responseText || ''); if (m) ok(m[1]); else erro(Error('não achei a versão (código ' + r.status + ')')); },
-      onerror: () => erro(Error('sem conexão')), ontimeout: () => erro(Error('demorou demais')),
+      method: 'GET', url, headers: headers || {}, timeout: 10000,
+      onload: r => ok(r), onerror: () => erro(Error('sem conexão')), ontimeout: () => erro(Error('demorou demais')),
     }));
+  }
+  // 1.23.6: o link "main" do GitHub fica até 5 min com a cópia velha MESMO com "?t=" / "?v=" no fim (testado 07/12:
+  // 1.23.5 publicada e o link ainda dava 1.23.4). Já o link pelo CÓDIGO da publicação (commit) vem certo na hora.
+  // Então: pergunta à API do GitHub qual é a última publicação e lê a versão por ela. Se a API falhar, usa o link antigo.
+  async function versaoNoGitHub() {
+    try {
+      const r = await pedirGM(URL_ULTIMO_COMMIT + '?t=' + Date.now(), { Accept: 'application/vnd.github.sha' });
+      const sha = String(r.responseText || '').trim();
+      const url = r.status === 200 ? linkDoCommit(sha) : null;
+      if (url) {
+        const s = await pedirGM(url);
+        const m = /@version\s+([\d.]+)/.exec(s.responseText || '');
+        if (m) return { v: m[1], sha };
+      }
+    } catch {}
+    const r = await pedirGM(URL_SCRIPT + '?t=' + Date.now());
+    const m = /@version\s+([\d.]+)/.exec(r.responseText || '');
+    if (!m) throw Error('não achei a versão (código ' + r.status + ')');
+    return { v: m[1], sha: '' };
   }
   function mostrarAtualizacao(v) {
     const nova = !!v && versaoMaior(v, VERSAO);
@@ -3034,8 +3172,8 @@
   async function procurarAtualizacao(manual) {
     try {
       if (manual) status('Procurando versão nova…');
-      const v = await versaoNoGitHub();
-      GM_setValue('pf-versao-gh', JSON.stringify({ v, t: Date.now() }));
+      const { v, sha } = await versaoNoGitHub();
+      GM_setValue('pf-versao-gh', JSON.stringify({ v, sha, t: Date.now() }));
       mostrarAtualizacao(v);
       if (manual) status(versaoMaior(v, VERSAO) ? 'Tem versão nova (' + v + '). Clique em "Atualizar".' : 'Você já está na versão mais nova (' + VERSAO + ').');
     } catch (e) { if (manual) status('Não consegui ver se tem versão nova: ' + e.message); }
@@ -3045,13 +3183,16 @@
     if (g && g.v) mostrarAtualizacao(g.v);
     if (!g || Date.now() - g.t > 30 * 60 * 1000) procurarAtualizacao(false); // no máximo 1 vez a cada 30 min
   }
-  function abrirAtualizacao() {
-    // 1.23.5: link com "?v=<versão nova>" (Erik 07/12: atualizou 1 min depois de publicar e o Tampermonkey pegou a cópia
-    // velha, que o GitHub e o navegador guardam por até 5 min). Endereço diferente = cópia nova na hora.
-    let v = ''; try { v = (JSON.parse(GM_getValue('pf-versao-gh', '') || 'null') || {}).v || ''; } catch {}
-    const url = linkDeAtualizacao(URL_SCRIPT, v);
+  async function abrirAtualizacao() {
+    // 1.23.6: abre a versão pelo CÓDIGO da última publicação (vem certa na hora; o link "main" ficava até 5 min na velha:
+    // Erik 07/12 atualizou 1 min depois de publicar e o Tampermonkey instalou a versão de antes)
+    status('Pegando a versão nova…');
+    let g = null;
+    try { const x = await versaoNoGitHub(); g = { ...x, t: Date.now() }; GM_setValue('pf-versao-gh', JSON.stringify(g)); } catch {}
+    if (!g) { try { g = JSON.parse(GM_getValue('pf-versao-gh', '') || 'null'); } catch {} }
+    const url = (g && linkDoCommit(g.sha)) || linkDeAtualizacao(URL_SCRIPT, g && g.v);
     try { GM_openInTab(url, { active: true }); } catch { window.open(url, '_blank'); }
-    status('Abri a tela do Tampermonkey: clique em "Atualizar" lá e depois aperte F5 aqui no Studio.');
+    status('Abri a tela do Tampermonkey' + (g && g.v ? ' com a versão ' + g.v : '') + ': clique em "Atualizar" lá e depois aperte F5 aqui no Studio.');
   }
 
   // ===== 📈 Vendas: lê as Análises do Studio (Shopping por produto) numa aba nova. Só LÊ: não clica em nada lá. =====
@@ -3538,7 +3679,7 @@
       const precisa = produtosParaCobrir(dur), tem = sel.length + jaTem;
       const cabem = Math.max(0, Math.floor((Math.floor(dur) - 1 - 30) / TEMPO_MIN));
       if (tem > cabem) { aviso.textContent = 'Vídeo curto: só cabem ' + cabem + ' produto(s) com tempo. Os outros ficam marcados, mas sem tempo.'; aviso.classList.remove('ok'); return; }
-      aviso.textContent = tem >= precisa ? '✓ O vídeo todo fica coberto.' : 'Faltam ' + (precisa - tem) + ' produto(s) para cobrir o vídeo todo sem buraco.';
+      aviso.textContent = tem >= precisa ? (videoLongo(dur) ? '✓ ' + LIMITE_STUDIO + ' produtos: o máximo que o Studio aceita.' : '✓ O vídeo todo fica coberto.') : textoFaltam(precisa - tem, dur);
       aviso.classList.toggle('ok', tem >= precisa);
     };
     const atualizar = () => {
@@ -3547,7 +3688,7 @@
       if (!Number.isFinite(previa.duracao)) { const d = [duracaoDoVideo()].filter(z => Number.isFinite(z) && z > 0); if (d.length) previa.duracao = Math.max(...d); }
       const falta = Number.isFinite(previa.duracao) ? Math.max(0, produtosParaCobrir(previa.duracao) - n - jaTem) : 0;
       // F: o número do botão sobe (ou desce) contando até o novo valor
-      const texto = k => (k ? '✓ Marcar ' + k + ' produto' + (k > 1 ? 's' : '') + (falta ? ' · faltam ' + falta : '') : 'Escolha um produto');
+      const texto = k => (k ? '✓ Marcar ' + k + ' produto' + (k > 1 ? 's' : '') + (falta ? (videoLongo(previa.duracao) ? ' · cabem mais ' : ' · faltam ') + falta : '') : 'Escolha um produto');
       animarNumero(marcar, nMostrado, n, k => { marcar.textContent = texto(k); });
       nMostrado = n;
       try { mais.classList.toggle('pf-destaque', falta > 0); } catch {}
@@ -3692,7 +3833,7 @@
       el('h4', {}, '⏸ Parada 2 — confira os tempos'),
       el('div', { class: falta ? 'pf-alerta' : 'pf-ok' },
         el('b', {}, 'Tempos colocados.'), ' Confira no Studio e clique em ', el('b', {}, 'Pronto'), ' (em vídeo publicado, depois ', el('b', {}, 'Salvar'), ').',
-        falta ? el('div', { style: 'margin-top:4px' }, 'Ficou buraco: faltam ' + falta + ' produto(s) para cobrir o vídeo todo (cada um cobre até 1 min).') : null)].filter(Boolean));
+        falta ? el('div', { style: 'margin-top:4px' }, videoLongo(ultimaCobertura.duracao) ? textoFaltam(falta, ultimaCobertura.duracao) : 'Ficou buraco: faltam ' + falta + ' produto(s) para cobrir o vídeo todo (cada um cobre até 1 min).') : null)].filter(Boolean));
     acoes(btn('Fechar / novo vídeo', () => { etapa = 'inicio'; cfg.dica = ''; guardarDica(''); const d = document.getElementById('pf-dica'); if (d) d.value = ''; acoesInicio(); status('Pronto para o próximo vídeo.'); }, 'sec'));
   }
 
