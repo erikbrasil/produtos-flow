@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Produtos Flow — marcar produtos no YouTube Studio
 // @namespace    produtos-flow.cortes
-// @version      1.23.8
+// @version      1.23.9
 // @description  Escolhe produtos ligados ao convidado e ao assunto do corte, marca no Studio, distribui os tempos e PARA para conferência humana. Não salva nada sozinho. Sem IA.
 // @match        https://studio.youtube.com/*
 // @grant        GM_xmlhttpRequest
@@ -36,7 +36,7 @@
 
 (function () {
   'use strict';
-  const VERSAO = '1.23.8';
+  const VERSAO = '1.23.9';
 
   // ====================================================================================
   //  LISTAS — para acrescentar convidado ou tema, copie um bloco e troque os textos.
@@ -2939,10 +2939,28 @@
   const CSS = `
   #pf-botao,#pf-painel{--vid:linear-gradient(145deg,rgba(255,255,255,.16),rgba(255,255,255,.05) 45%,rgba(255,255,255,.09));font-family:-apple-system,"SF Pro Text","SF Pro Display",system-ui,"Segoe UI",Roboto,sans-serif}
   #pf-botao{position:fixed;right:18px;bottom:18px;z-index:2147483646;width:72px;height:72px;border-radius:50%;display:grid;place-items:center;cursor:pointer;padding:0;
-    background:var(--vid),rgba(28,30,36,.62);-webkit-backdrop-filter:blur(16px) saturate(180%);backdrop-filter:blur(16px) saturate(180%);
-    border:1px solid rgba(255,255,255,.35);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),0 10px 26px rgba(0,0,0,.45)}
-  #pf-botao:hover{filter:brightness(1.12)}
+    background:transparent;border:0;isolation:isolate;box-shadow:0 10px 26px rgba(0,0,0,.45),0 2px 6px rgba(0,0,0,.3)}
+  /* sem "filter" no botão: filter num pai apaga a lente do vidro (o vidro passa a não ver o fundo) */
+  #pf-botao:hover .pf-tinta{background:linear-gradient(180deg,rgba(70,70,78,.30),rgba(34,34,40,.46))}
   #pf-botao:active{transform:scale(.96)}
+  /* VIDRO (09/12, o mesmo da Entrada, pedido do Erik): lente na borda + tinta escura + borda de luz.
+     Camadas ATRÁS do conteúdo: o desenho, os botões e os ícones não mudam. A lente (filtro SVG que entorta
+     o fundo perto da borda) entra pelo script no Chrome/Opera/Edge; nos outros fica este fosco simples. */
+  .pf-lente,.pf-tinta,.pf-borda{position:absolute;inset:0;border-radius:inherit;pointer-events:none}
+  .pf-lente{z-index:-3;-webkit-backdrop-filter:blur(14px) saturate(180%);backdrop-filter:blur(14px) saturate(180%)}
+  .pf-tinta{z-index:-2;background:linear-gradient(180deg,rgba(22,22,26,.34),rgba(10,10,12,.50))}
+  .pf-borda{z-index:-1;overflow:hidden;
+    box-shadow:inset 0 1px .5px rgba(255,255,255,.55),inset 0 -1px .5px rgba(255,255,255,.16),inset 1px 0 .5px rgba(255,255,255,.14),inset -1px 0 .5px rgba(255,255,255,.10),inset 0 14px 30px -18px rgba(255,255,255,.22),inset 0 -18px 30px -22px rgba(0,0,0,.45)}
+  .pf-borda::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.2px;
+    background:linear-gradient(135deg,rgba(255,255,255,.75),rgba(255,255,255,.10) 26%,rgba(255,255,255,.02) 52%,rgba(255,255,255,.08) 74%,rgba(255,255,255,.45));
+    -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+  .pf-borda::after{content:"";position:absolute;left:8%;right:30%;top:0;height:46%;border-radius:30px 30px 60% 60%/30px 30px 40% 40%;
+    background:radial-gradient(120% 90% at 20% 0%,rgba(255,255,255,.13),rgba(255,255,255,0) 60%)}
+  /* o vidro do painel fica numa camada própria logo atrás dele (o painel rola; o vidro não rola junto) */
+  #pf-vidro{position:fixed;right:18px;bottom:102px;z-index:2147483646;width:384px;height:200px;border-radius:30px;display:none;pointer-events:none;isolation:isolate;overflow:hidden;
+    -webkit-backdrop-filter:blur(14px) saturate(180%);backdrop-filter:blur(14px) saturate(180%);
+    box-shadow:0 22px 60px rgba(0,0,0,.55),0 2px 8px rgba(0,0,0,.35)}
+  #pf-painel.aberto+#pf-vidro{display:block;transform-origin:calc(100% - 36px) calc(100% + 48px);animation:pf-abre .38s cubic-bezier(.2,.9,.3,1.15) both}
   /* ÍCONE: sacola vermelha. Ela pula e o logo Flow (o "produto") pula atrasado, sobe mais e cai depois.
      1.23.1 "sacolinha parada" (Erik, enquete 07/12): parada ela NÃO anima (a animação sem fim deixava o Studio lento
      para digitar no Opera). Só pula com o mouse em cima (já começa pulando: atraso -3.9s) e quando está trabalhando (.pensando). */
@@ -2995,10 +3013,9 @@
   .pf-nota{position:relative;width:46px;height:22px;border-radius:4px;display:grid;place-items:center;font:700 9px -apple-system,system-ui,"Segoe UI",sans-serif;color:rgba(255,255,255,.95);
     background:#3aa864;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.35);opacity:.4;filter:blur(.5px);transform:translate(var(--dx,0px),var(--dy,0px));transition:transform .6s cubic-bezier(.2,.8,.3,1)}
   .pf-nota::before{content:"";position:absolute;width:12px;height:12px;border-radius:50%;left:5px;top:5px;background:rgba(255,255,255,.28)}
-  @media (prefers-reduced-motion:reduce){#pf-botao *,#pf-painel,#pf-painel *,#pf-painel::before,#pf-painel *::after{animation:none!important;transition:none!important}.pf-notas{display:none}}
+  @media (prefers-reduced-motion:reduce){#pf-botao *,#pf-painel,#pf-painel *,#pf-painel::before,#pf-painel *::after,#pf-vidro{animation:none!important;transition:none!important}.pf-notas{display:none}}
   #pf-painel{position:fixed;right:18px;bottom:102px;z-index:2147483647;width:384px;max-height:calc(100vh - 130px);overflow:auto;border-radius:30px;padding:16px;display:none;color:#f2f2f7;font-size:13px;line-height:1.45;
-    background:var(--vid),rgba(28,30,36,.62);-webkit-backdrop-filter:blur(28px) saturate(185%) brightness(1.05);backdrop-filter:blur(28px) saturate(185%) brightness(1.05);
-    border:1px solid rgba(255,255,255,.28);box-shadow:inset 0 1px 0 rgba(255,255,255,.55),inset 0 -1px 0 rgba(255,255,255,.12),inset 0 0 22px rgba(255,255,255,.06),0 24px 60px rgba(0,0,0,.45),0 4px 14px rgba(0,0,0,.25);scrollbar-width:thin}
+    background:transparent;border:1px solid transparent;box-shadow:none;scrollbar-width:thin}
   #pf-painel.aberto{display:block;transform-origin:calc(100% - 36px) calc(100% + 48px);animation:pf-abre .38s cubic-bezier(.2,.9,.3,1.15) both}
   #pf-painel *{box-sizing:border-box}
   #pf-painel header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
@@ -3360,15 +3377,84 @@
     }
     u.title = texto;
   }
+  // ====================================================================================
+  //  VIDRO (09/12, o mesmo da Entrada): a lente. Um mapa de refração (desenhado num canvas) diz para onde
+  //  "puxar" o que está atrás: perto da borda puxa forte para dentro (borda grossa de lente), no meio não mexe.
+  //  Chrome/Opera/Edge: backdrop-filter com esse filtro SVG. Outros navegadores: fosco simples (já no CSS).
+  //  Sem WebGL (o vidro antigo da Entrada travava a página 21–25 s): fica pronto em milissegundos.
+  //  O filtro é criado com createElementNS (o Studio tem Trusted Types) e só é refeito quando o tamanho muda.
+  // ====================================================================================
+  // (window.CSS: o "CSS" sozinho aqui dentro é o texto do estilo do painel)
+  const VIDRO_LENTE = (() => { try { return /Chrome\//.test(navigator.userAgent) && window.CSS.supports('backdrop-filter', 'url(#pf)'); } catch (e) { return false; } })();
+  function mapaVidro(w, h, raio, borda) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    const x = c.getContext('2d'); x.fillStyle = 'rgb(128,128,128)'; x.fillRect(0, 0, w, h);
+    const img = x.getImageData(0, 0, w, h), d = img.data;
+    const sd = (px, py) => { const qx = Math.abs(px) - (w / 2 - raio), qy = Math.abs(py) - (h / 2 - raio); return Math.min(Math.max(qx, qy), 0) + Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) - raio; };
+    const B = Math.max(raio, borda); // longe B da borda e dos cantos, o fundo não mexe (fica o cinza 128): pula
+    for (let j = 0; j < h; j++) {
+      const meio = j >= B && j < h - B;
+      for (let i = 0; i < w; i++) {
+        if (meio && i === B && w - B > B) { i = w - B - 1; continue; }
+        const px = i + .5 - w / 2, py = j + .5 - h / 2, dist = -sd(px, py);
+        if (!(dist > 0 && dist < borda)) continue;
+        const forca = Math.pow(1 - dist / borda, 2.2);
+        const gx = sd(px + .5, py) - sd(px - .5, py), gy = sd(px, py + .5) - sd(px, py - .5), gl = Math.hypot(gx, gy) || 1;
+        const o = (j * w + i) * 4; d[o] = Math.round(128 - 127 * gx / gl * forca); d[o + 1] = Math.round(128 - 127 * gy / gl * forca);
+      }
+    }
+    x.putImageData(img, 0, 0); return c.toDataURL();
+  }
+  const svgEl = (n, a, pai) => { const e = document.createElementNS('http://www.w3.org/2000/svg', n); for (const k in a) e.setAttribute(k, a[k]); if (pai) pai.append(e); return e; };
+  let defsVidro = null; const filtrosVidro = {};
+  function filtroVidro(id, w, h, raio, borda, forca) {
+    if (!defsVidro || !defsVidro.isConnected) {
+      const s = svgEl('svg', { width: '0', height: '0', 'aria-hidden': 'true', id: 'pf-vidro-svg' }); s.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;overflow:hidden;pointer-events:none';
+      defsVidro = svgEl('defs', {}, s); document.body.append(s);
+      for (const k in filtrosVidro) delete filtrosVidro[k];
+    }
+    let f = filtrosVidro[id];
+    if (!f) {
+      f = svgEl('filter', { id, x: 0, y: 0, filterUnits: 'userSpaceOnUse', primitiveUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB' }, defsVidro);
+      f.pfMapa = svgEl('feImage', { x: 0, y: 0, preserveAspectRatio: 'none', result: 'mapa' }, f);
+      // três passadas com força um pouco diferente = a franja de cor fininha que o vidro de verdade tem
+      const canais = [['R', '1 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 1 0', 1], ['G', '0 0 0 0 0  0 1 0 0 0  0 0 0 0 0  0 0 0 1 0', .95], ['B', '0 0 0 0 0  0 0 0 0 0  0 0 1 0 0  0 0 0 1 0', .9]];
+      for (const [c, m, k] of canais) {
+        svgEl('feDisplacementMap', { in: 'SourceGraphic', in2: 'mapa', scale: forca * k, xChannelSelector: 'R', yChannelSelector: 'G', result: 'd' + c }, f);
+        svgEl('feColorMatrix', { in: 'd' + c, type: 'matrix', values: m, result: 'c' + c }, f);
+      }
+      svgEl('feBlend', { in: 'cR', in2: 'cG', mode: 'screen', result: 'rg' }, f); svgEl('feBlend', { in: 'rg', in2: 'cB', mode: 'screen', result: 'rgb' }, f);
+      svgEl('feGaussianBlur', { in: 'rgb', stdDeviation: w > 120 ? 4.2 : 1.6, result: 'fosco' }, f);
+      svgEl('feColorMatrix', { in: 'fosco', type: 'saturate', values: 1.8 }, f);
+      filtrosVidro[id] = f;
+    }
+    for (const k of ['width', 'height']) { const v = k === 'width' ? w : h; f.setAttribute(k, v); f.pfMapa.setAttribute(k, v); }
+    f.pfMapa.setAttribute('href', mapaVidro(w, h, raio, borda));
+    return f;
+  }
+  // põe a lente em "lente" (w × h): só refaz o mapa quando o tamanho muda. Se der qualquer erro, fica o fosco simples.
+  function vestirVidro(lente, id, w, h, raio, borda, forca) {
+    if (!VIDRO_LENTE || !lente) return;
+    w = Math.round(w); h = Math.round(h);
+    if (!w || !h) return;
+    const tam = w + 'x' + h;
+    if (lente.dataset.pfTam === tam && document.getElementById(id)) return;
+    try { filtroVidro(id, w, h, raio, borda, forca); } catch (e) { return; }
+    lente.dataset.pfTam = tam;
+    lente.style.setProperty('-webkit-backdrop-filter', 'url(#' + id + ')'); lente.style.setProperty('backdrop-filter', 'url(#' + id + ')');
+  }
+  let ajustarVidroPainel = () => {}; // montar() troca por: vidro do mesmo tamanho do painel + lente
   function montar() {
     if (document.getElementById('pf-botao')) return;
     const estilo = document.createElement('style'); estilo.textContent = CSS;
     (document.head || document.documentElement).append(estilo);
     const botao = el('button', { id: 'pf-botao', title: 'Produtos Flow', 'aria-label': 'Produtos Flow' }); botao.append(iconeCarrinho());
+    botao.append(el('div', { class: 'pf-lente' }), el('div', { class: 'pf-tinta' }), el('div', { class: 'pf-borda' })); // vidro (atrás do ícone)
     botao.onclick = () => {
       const aberto = document.getElementById('pf-painel').classList.toggle('aberto');
       // sinal para os outros scripts da página (ex.: o Envio pode se esconder enquanto este painel está aberto)
       document.documentElement.toggleAttribute('data-produtos-flow-aberto', aberto);
+      if (aberto) try { ajustarVidroPainel(); } catch (e) {}
       if (aberto && !ocupado) procurarNaPastaAoAbrir();
       if (aberto) verificarAtualizacaoAoAbrir();
     };
@@ -3521,7 +3607,18 @@
     verDetalhes.onclick = () => { const r = document.getElementById('pf-registro'); r.style.display = r.style.display === 'none' ? 'block' : 'none'; };
     avisarRod.onclick = () => abrirAviso();
     setTimeout(() => atualizarFonte(), 0);
-    document.body.append(botao, painel);
+    // vidro do painel: camada logo DEPOIS do painel (o CSS mostra com "#pf-painel.aberto+#pf-vidro"), do mesmo tamanho dele
+    const vidro = el('div', { id: 'pf-vidro', 'aria-hidden': 'true' }, el('div', { class: 'pf-tinta' }), el('div', { class: 'pf-borda' }));
+    document.body.append(botao, painel, vidro);
+    ajustarVidroPainel = () => {
+      const w = painel.offsetWidth, h = painel.offsetHeight;
+      if (!w || !h) return;
+      if (vidro.style.width !== w + 'px') vidro.style.width = w + 'px';
+      if (vidro.style.height !== h + 'px') vidro.style.height = h + 'px';
+      vestirVidro(vidro, 'pf-lente-painel', w, h, 30, 34, 72);
+    };
+    try { new ResizeObserver(ajustarVidroPainel).observe(painel); } catch (e) {}
+    vestirVidro(botao.querySelector('.pf-lente'), 'pf-lente-botao', botao.offsetWidth, botao.offsetHeight, 36, 16, 34);
     numero(alvo, 'Quantos produtos (manual)', 'alvo', 10);
     numero(minimo, 'Mínimo de produtos', 'minimo', 5);
     numero(maximo, 'Máximo de produtos', 'maximo', 10);
