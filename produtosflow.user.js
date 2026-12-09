@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Produtos Flow — marcar produtos no YouTube Studio
 // @namespace    produtos-flow.cortes
-// @version      1.23.7
+// @version      1.23.8
 // @description  Escolhe produtos ligados ao convidado e ao assunto do corte, marca no Studio, distribui os tempos e PARA para conferência humana. Não salva nada sozinho. Sem IA.
 // @match        https://studio.youtube.com/*
 // @grant        GM_xmlhttpRequest
@@ -36,7 +36,7 @@
 
 (function () {
   'use strict';
-  const VERSAO = '1.23.7';
+  const VERSAO = '1.23.8';
 
   // ====================================================================================
   //  LISTAS — para acrescentar convidado ou tema, copie um bloco e troque os textos.
@@ -1168,16 +1168,17 @@
     }
     // produtos que vocês já aprovaram neste episódio / convidado / assunto
     for (const a of det.aprovados || []) {
-      // nome sem "Livro -"/"Livro:" na frente, cortado só em " - ", ": ", "|" ou "(" ("Casa-Grande" não vira "Casa")
-      const busca = String(a.nome || '').replace(/^\s*livro\s*[-–:]?\s*/i, '').split(/\s[-–]\s|:\s|\||\(/)[0].trim().slice(0, 60);
-      const fortes = palavrasFortes(busca).slice(0, 3);
+      // nome sem "Livro -"/"Livro:" na frente, cortado só em " - ", ": ", "|" ou "(" ("Casa-Grande" não vira "Casa");
+      // "Dvd"/"Cd" sozinho não é busca: o produto precisa ter as palavras do NOME, não só ser um DVD
+      const busca = buscaDoNome(a.nome);
+      const fortes = palavrasDoProduto(busca).slice(0, 3);
       if (!fortes.length) continue;
       fila.push({ busca, exige: fortes.map(w => [w]), recusa: [], origem: 'aprovado', rotulo: 'aprovado antes', chaves: fortes });
     }
     // produtos que JÁ VENDERAM (ou tiveram muito clique) neste canal e têm a ver com este corte (botão "📈 Vendas")
     for (const v of det.vendidos || []) {
       const busca = buscaDoNome(v.nome);
-      const fortes = palavrasFortes(busca).slice(0, 3);
+      const fortes = palavrasDoProduto(busca).slice(0, 3);
       if (!fortes.length) continue;
       fila.push({ busca, exige: fortes.map(w => [w]), recusa: [], origem: 'vendeu', rotulo: 'já vendeu no canal', chaves: fortes });
     }
@@ -1573,7 +1574,26 @@
     return melhor;
   }
   // nome do produto → busca curta ("Livro - Pai Rico, Pai Pobre: edição..." → "Pai Rico, Pai Pobre")
-  const buscaDoNome = nome => String(nome || '').replace(/^\s*livro\s*[-–:]?\s*/i, '').split(/\s[-–]\s|:\s|\||\(/)[0].trim().slice(0, 60);
+  // 08/12: "Dvd - Lula - O Filho Do Brasil" virava a busca "Dvd" e trazia qualquer DVD ("Dvd Explosão Black")
+  // em todo corte de política. Agora junta os pedaços do nome até ter 2 palavras que dizem O QUE é o produto
+  // (tipo de mídia não conta): "Dvd Lula O Filho Do Brasil", "Brasil Uma Biografia", "Combo Coleção De Manuais Da Nutrição".
+  const TIPO_MIDIA = ['dvd', 'dvds', 'vinil', 'bluray', 'blu', 'ray', 'combo', 'filme', 'colecao'];
+  const palavrasDoProduto = b => palavrasFortes(b).filter(w => !TIPO_MIDIA.includes(w));
+  const buscaDoNome = nome => {
+    const s = String(nome || '').replace(/^\s*livro\s*[-–:]?\s*/i, '');
+    // o que vem depois de "(" é idioma/edição ("1984 (Português)", "Livro da Filosofia (O)"): fica de fora
+    const semParenteses = s.split('(')[0].replace(/[\s\-–:|]+$/, '').trim() || s;
+    const pedacos = semParenteses.split(/\s[-–]\s|:\s|\||\(/).map(p => p.trim()).filter(Boolean);
+    let busca = '';
+    for (const p of pedacos) {
+      if (busca && !palavrasFortes(p).length) continue; // pedaço sem palavra nenhuma não acrescenta nada
+      const junto = busca ? busca + ' ' + p : p;
+      if (busca && junto.length > 60) break;
+      busca = junto;
+      if (palavrasDoProduto(busca).length >= 2) break;
+    }
+    return busca.slice(0, 60).trim();
+  };
   // os que venderam E têm a ver com este corte (mesma régua dos "aprovados antes")
   function vendidosQueValem(vendas, textoCorte, temFala, max = 4) {
     const cand = (vendas || []).filter(vendeuOuClicou).sort((a, b) => pontosVenda(b) - pontosVenda(a));
@@ -1582,7 +1602,7 @@
   // os melhores do canal viram os primeiros coringas (só quem teve pedido ou 20+ cliques)
   function coringasDeVenda(vendas, n = 3) {
     return (vendas || []).filter(v => (v.pedidos || 0) >= 1 || (v.cliques || 0) >= 20)
-      .sort((a, b) => pontosVenda(b) - pontosVenda(a)).map(v => buscaDoNome(v.nome)).filter(b => palavrasFortes(b).length).slice(0, n);
+      .sort((a, b) => pontosVenda(b) - pontosVenda(a)).map(v => buscaDoNome(v.nome)).filter(b => palavrasDoProduto(b).length).slice(0, n);
   }
   // endereço das Análises do Studio: tabela por produto, do canal inteiro, desde sempre (só 50 linhas carregam:
   // por isso lê 2 vezes, ordenado por cliques e por pedidos)
