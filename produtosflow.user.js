@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Produtos Flow — marcar produtos no YouTube Studio
 // @namespace    produtos-flow.cortes
-// @version      1.23.10
+// @version      1.23.11
 // @description  Escolhe produtos ligados ao convidado e ao assunto do corte, marca no Studio, distribui os tempos e PARA para conferência humana. Não salva nada sozinho. Sem IA.
 // @match        https://studio.youtube.com/*
 // @grant        GM_xmlhttpRequest
@@ -36,7 +36,7 @@
 
 (function () {
   'use strict';
-  const VERSAO = '1.23.10';
+  const VERSAO = '1.23.11';
 
   // ====================================================================================
   //  LISTAS — para acrescentar convidado ou tema, copie um bloco e troque os textos.
@@ -1385,6 +1385,25 @@
     return out;
   }
 
+  // "＋ Mais sugestões" sem busca nova: o 2º, 3º… resultado das buscas JÁ feitas. O botão só dava 1 produto por busca e
+  // acabava logo (Vitão, 11/12: "só adicionava um e, se clicava de novo, não procurava mais").
+  // Uma volta por busca, na ordem do plano (o que o corte mais fala vem antes); nunca repete o que já está na lista.
+  function maisDasBuscas(alternativas, mostrados, max = 5) {
+    const listas = alternativas && typeof alternativas.values === 'function' ? [...alternativas.values()] : [];
+    const out = [];
+    const ja = nome => (mostrados || []).some(m => repetido(m, nome)) || out.some(o => repetido(o.nome, nome));
+    while (out.length < max) {
+      let andou = false;
+      for (const lista of listas) {
+        if (out.length >= max) break;
+        const p = (lista || []).find(x => !ja(x.nome));
+        if (p) { out.push(p); andou = true; }
+      }
+      if (!andou) break;
+    }
+    return out;
+  }
+
   // Tempos. Regras do Studio: cada produto tem UM trecho, de 15 a 60 segundos, e o primeiro
   // começa em 0:30 ou depois. Para não sobrar buraco, os trechos ficam COLADOS um no outro
   // (cada um termina onde começa o próximo). Se os produtos não bastarem para cobrir o vídeo
@@ -1614,7 +1633,7 @@
   }
 
   if (typeof module !== 'undefined' && module.exports) {
-    module.exports = { pareceEpisodio, videoLongo, textoFaltam, LIMITE_STUDIO, valorDoCursor, linkDoCommit, linkDeAtualizacao, nomesDoTeste, semOsDoTeste, pedidoDaLista, numeroBR, lerLinhasVendas, juntarVendas, vendaDoProduto, buscaDoNome, vendidosQueValem, coringasDeVenda, urlVendas, pontosVenda, planoQueCabe, planoNosLivres, ehNomeProprio,pastaDoEndereco, itensDaListagem, urlDoEndereco, versaoMaior, aprovadosQueValem, acharTranscricaoNaPasta, conferirDuracao, pedidoChatGPT, lerRespostaChatGPT, lerArquivoTranscricao, nomesNoCorte, planoPorFala, assuntosDaFala, expressoesDaFala, semPropaganda, MAPA_FALA, livrosCitados, momentoNaFala, atribuirTrechos, palavrasDaFala, frequencia, palavrasDoTitulo, produtosParaCobrir, cobertura, ehPessoa, repetido, CITADOS, CORINGAS_PADRAO, norm, tem, detectar, planoDeBuscas, aceita, escolher, planoDeTempos, linkEpisodio, nomeDoEpisodio, nomesDoEpisodio, titulo1, limparDescricao, lerExtras, CONVIDADOS, TEMAS, INDISPONIVEL };
+    module.exports = { pareceEpisodio, videoLongo, textoFaltam, LIMITE_STUDIO, valorDoCursor, linkDoCommit, linkDeAtualizacao, nomesDoTeste, semOsDoTeste, pedidoDaLista, numeroBR, lerLinhasVendas, juntarVendas, vendaDoProduto, buscaDoNome, vendidosQueValem, coringasDeVenda, urlVendas, pontosVenda, planoQueCabe, planoNosLivres, ehNomeProprio,pastaDoEndereco, itensDaListagem, urlDoEndereco, versaoMaior, aprovadosQueValem, maisDasBuscas, acharTranscricaoNaPasta, conferirDuracao, pedidoChatGPT, lerRespostaChatGPT, lerArquivoTranscricao, nomesNoCorte, planoPorFala, assuntosDaFala, expressoesDaFala, semPropaganda, MAPA_FALA, livrosCitados, momentoNaFala, atribuirTrechos, palavrasDaFala, frequencia, palavrasDoTitulo, produtosParaCobrir, cobertura, ehPessoa, repetido, CITADOS, CORINGAS_PADRAO, norm, tem, detectar, planoDeBuscas, aceita, escolher, planoDeTempos, linkEpisodio, nomeDoEpisodio, nomesDoEpisodio, titulo1, limparDescricao, lerExtras, CONVIDADOS, TEMAS, INDISPONIVEL };
     return;
   }
 
@@ -3855,7 +3874,9 @@
     const mais = btn('＋ Mais sugestões', () => {
       const escolhidos = new Set(caixas.filter(x => x.c.checked).map(x => x.p.nome));
       const jaMostrados = new Set(caixas.map(x => x.p.nome));
-      const extras = escolher(previa.achados, faltam + caixas.length + 6, previa.recentes, previa.vendas).filter(p => !jaMostrados.has(p.nome) && !caixas.some(x => repetido(x.p.nome, p.nome))).slice(0, 5);
+      let extras = escolher(previa.achados, faltam + caixas.length + 6, previa.recentes, previa.vendas).filter(p => !jaMostrados.has(p.nome) && !caixas.some(x => repetido(x.p.nome, p.nome))).slice(0, 5);
+      // acabaram os "melhores de cada busca": entram os outros resultados das mesmas buscas (instantâneo, sem buscar de novo)
+      if (!extras.length) extras = maisDasBuscas(previa.alternativas, caixas.map(x => x.p.nome));
       if (extras.length) {
         for (const e of extras) if (!Number.isFinite(e.tempo)) e.tempo = momentoNaFala(previa.segs, e.chaves);
         mostrarSugestoes([...caixas.map(x => x.p), ...extras], faltam, jaTem, escolhidos);
@@ -3866,7 +3887,8 @@
       rodar(async () => {
         const painel = await abrirSeletor();
         for (const q of previa.pulados.splice(0, 5)) { const r = await buscarComCache(painel, q); previa.achados.push(...r.aceitos); }
-        const novos = escolher(previa.achados, faltam + caixas.length + 6, previa.recentes, previa.vendas).filter(p => !jaMostrados.has(p.nome) && !caixas.some(x => repetido(x.p.nome, p.nome))).slice(0, 5);
+        let novos = escolher(previa.achados, faltam + caixas.length + 6, previa.recentes, previa.vendas).filter(p => !jaMostrados.has(p.nome) && !caixas.some(x => repetido(x.p.nome, p.nome))).slice(0, 5);
+        if (!novos.length) novos = maisDasBuscas(previa.alternativas, caixas.map(x => x.p.nome));
         for (const e of novos) if (!Number.isFinite(e.tempo)) e.tempo = momentoNaFala(previa.segs, e.chaves);
         mostrarSugestoes([...caixas.map(x => x.p), ...novos], faltam, jaTem, escolhidos);
         status(novos.length ? '+' + novos.length + ' sugestão(ões) no fim da lista.' : 'As outras buscas não trouxeram nada novo.');
