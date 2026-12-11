@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Produtos Flow — marcar produtos no YouTube Studio
 // @namespace    produtos-flow.cortes
-// @version      1.23.9
+// @version      1.23.10
 // @description  Escolhe produtos ligados ao convidado e ao assunto do corte, marca no Studio, distribui os tempos e PARA para conferência humana. Não salva nada sozinho. Sem IA.
 // @match        https://studio.youtube.com/*
 // @grant        GM_xmlhttpRequest
@@ -36,7 +36,7 @@
 
 (function () {
   'use strict';
-  const VERSAO = '1.23.9';
+  const VERSAO = '1.23.10';
 
   // ====================================================================================
   //  LISTAS — para acrescentar convidado ou tema, copie um bloco e troque os textos.
@@ -108,7 +108,8 @@
     { nome: 'Dilera', apelidos: ['dilera'], buscas: ['Dilera'], exige: ['dilera'], temas: ['saude-mental', 'comedia'] },
     { nome: 'Samuca', apelidos: ['samuca'], buscas: ['Samuca'], exige: ['samuca'], temas: ['saude-mental', 'comedia'] },
     { nome: 'Fiuk', apelidos: ['fiuk'], buscas: ['Fiuk', 'Fiuk CD'], exige: ['fiuk'], temas: ['carros', 'japao'] },
-    { nome: 'Renan Santos', apelidos: ['renan santos', 'renan'], buscas: ['Renan Santos livro', 'Renan Santos'], exige: ['renan santos'], temas: ['politica'] },
+    // só vale com o nome COMPLETO: "Renan" sozinho é nome comum (o Dr. Renan Botelho, do emagrecimento, puxava as camisetas do Renan Santos)
+    { nome: 'Renan Santos', apelidos: ['renan santos'], buscas: ['Renan Santos livro', 'Renan Santos'], exige: ['renan santos'], temas: ['politica'] },
     { nome: 'Felipe Moura Brasil', apelidos: ['felipe moura brasil', 'moura brasil'], buscas: ['Felipe Moura Brasil livro', 'Felipe Moura Brasil'], exige: ['moura brasil'], temas: ['politica'] },
     { nome: 'Pablo Marçal', apelidos: ['pablo marcal', 'marcal'], buscas: ['Pablo Marçal livro', 'Pablo Marçal'], exige: ['pablo marcal', 'marcal'], temas: ['empreendedorismo', 'politica'] },
     // 1.23.7 (semana de 08/12): o que ELES vendem e o que vende quando eles aparecem (produtos marcados nos vídeos
