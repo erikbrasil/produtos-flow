@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Produtos Flow — marcar produtos no YouTube Studio
 // @namespace    produtos-flow.cortes
-// @version      1.23.11
+// @version      1.23.12
 // @description  Escolhe produtos ligados ao convidado e ao assunto do corte, marca no Studio, distribui os tempos e PARA para conferência humana. Não salva nada sozinho. Sem IA.
 // @match        https://studio.youtube.com/*
 // @grant        GM_xmlhttpRequest
@@ -36,7 +36,7 @@
 
 (function () {
   'use strict';
-  const VERSAO = '1.23.11';
+  const VERSAO = '1.23.12';
 
   // ====================================================================================
   //  LISTAS — para acrescentar convidado ou tema, copie um bloco e troque os textos.
@@ -449,6 +449,7 @@
     { chaves: ['ansiedade', 'depressao', 'fazer terapia', 'faco terapia', 'terapeuta*', 'psicolog*', 'saude mental', 'burnout'], buscas: [['Livro ansiedade', [['livro'], ['ansiedade', 'mente', 'emoc*']]]] },
     { chaves: ['filosof*', 'nietzsche', 'platao', 'aristoteles', 'socrates', 'estoic*', 'seneca'], buscas: [['Livro filosofia', [['livro'], ['filosof*', 'estoic*']]], ['Meditações Marco Aurélio', [['meditacoes'], ['marco aurelio']]]] },
     { chaves: ['biblia', 'igreja*', 'jesus', 'fe crista'], buscas: [['Bíblia Sagrada', [['biblia']]]] },
+    { chaves: ['impressora 3d', 'impressoras 3d', 'impressao 3d', 'filamento*'], buscas: [['Impressora 3D', [['impressora'], ['3d']], ['caneta']], ['Filamento PLA impressora 3D', [['filamento'], ['pla', 'petg', '3d']]]] },
     { chaves: ['redes sociais', 'rede social', 'tiktok', 'vicio em tela', 'vicio no celular', 'dopamina'], buscas: [['Livro Nação Dopamina', [['dopamina']]], ['Livro vício em redes sociais', [['livro'], ['redes sociais', 'digital', 'celular']]]] },
     { chaves: ['inteligencia artificial', 'chatgpt', 'robo*', 'automacao'], buscas: [['Livro inteligência artificial', [['livro'], ['inteligencia artificial', 'ia']]]] },
     { chaves: ['videogame*', 'playstation', 'xbox', 'nintendo', 'ps5'], buscas: [['Controle PS5 DualSense', [['dualsense', 'controle']]], ['Headset gamer', [['headset']]]] },
@@ -607,18 +608,23 @@
     const limpos = semPropaganda(segs);
     if (!limpos.length) return [];
     const texto = limpos.map(x => x.texto).join(' ');
+    // VÍDEO LONGO (episódio inteiro, live depois de terminar): em 1 hora, falar "China" 2 vezes é conversa de
+    // passagem, não assunto (12/12: o vídeo de carro do Akita sugeriu livro sobre a China, história dos EUA e
+    // controle de tração). Passou de 20 min, o assunto tem de aparecer na proporção: 1 vez a cada 4 minutos.
+    const minutos = ((limpos[limpos.length - 1].ini || 0) - (limpos[0].ini || 0)) / 60;
+    const minimo = minutos > 20 ? Math.ceil(minutos / 4) : 0;
     const out = [];
     for (const e of MAPA_FALA) {
       const n = frequencia(texto, e.chaves);
       // assunto só vale com 2 palavras-chave DIFERENTES ou falado 3 vezes ("meu Deus" 2× não é corte de Bíblia)
       const distintas = n >= 2 ? e.chaves.filter(k => frequencia(texto, [k]) > 0).length : 0;
-      if (n >= 3 || (n >= 2 && distintas >= 2)) out.push({ n, buscas: e.buscas, chaves: e.chaves, tempo: momentoNaFala(limpos, e.chaves) });
+      if ((n >= 3 || (n >= 2 && distintas >= 2)) && n >= minimo) out.push({ n, buscas: e.buscas, chaves: e.chaves, tempo: momentoNaFala(limpos, e.chaves) });
     }
     out.sort((a, b) => b.n - a.n);
     const cobertas = out.flatMap(o => o.chaves);
     // expressões repetidas (3+ vezes) que o dicionário não cobre viram "livro <expressão>" — sempre com "livro" exigido
     // e com as palavras INTEIRAS; frase de enchimento ("dois minutos", "consegue parar", "ponto de vista") fica de fora
-    const extras = expressoesDaFala(texto).filter(x => x.n >= 3 && !ehFraseVazia(x.frase) && !cobertas.some(c => norm(c.replace(/\*/g, '')) === x.frase)).slice(0, 3).map(x => {
+    const extras = expressoesDaFala(texto).filter(x => x.n >= Math.max(3, minimo) && !ehFraseVazia(x.frase)&& !cobertas.some(c => norm(c.replace(/\*/g, '')) === x.frase)).slice(0, 3).map(x => {
       const fortes = palavrasFortes(x.frase);
       return { n: x.n, expressao: true, chaves: [x.frase], tempo: momentoNaFala(limpos, [x.frase]), buscas: [[(/^livros? /.test(x.frase) ? '' : 'livro ') + x.frase, [['livro', 'livros'], ...fortes.map(w => [w, w + 's'])]]] };
     });
@@ -2322,11 +2328,14 @@
       let ini = Math.round(passo.inicio);
       // vídeo de 1 hora ou mais: h:mm:ss:quadro (antes ia "75:00:00" e o cursor não andava); em 0:30 vai "0:30:15"
       const moverCursor = async (valor, alvo) => {
-        cursor.focus();
-        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(cursor, valor);
-        cursor.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
-        for (const tipo of ['keydown', 'keyup']) cursor.dispatchEvent(new KeyboardEvent(tipo, { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true }));
-        cursor.dispatchEvent(new Event('change', { bubbles: true })); cursor.blur();
+        const digitar = () => {
+          cursor.focus();
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(cursor, valor);
+          cursor.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+          for (const tipo of ['keydown', 'keyup']) cursor.dispatchEvent(new KeyboardEvent(tipo, { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true }));
+          cursor.dispatchEvent(new Event('change', { bubbles: true })); cursor.blur();
+        };
+        digitar();
         // confere se o cursor chegou: pelo texto da agulha (m:ss:quadro ou h:mm:ss:quadro); sem agulha, pelo vídeo do editor
         const ondeEsta = () => {
           const m = /^(?:(\d+):)?(\d+):([0-5]\d):(\d+)$/.exec((cabeca?.textContent || '').trim());
@@ -2335,7 +2344,11 @@
           return v ? v.currentTime : null;
         };
         let posicionou = false, semComoConferir = true;
-        for (let i = 0; i < 30; i++) {
+        // vídeo longo: o player demora a carregar um trecho novo (12/12: parou no 5º tempo de um vídeo de 65 min).
+        // Espera até 10 s e digita o mesmo tempo de novo aos 3 s e aos 6 s.
+        for (let i = 0; i < 100; i++) {
+          if (i === 30 && semComoConferir) break;
+          if (i === 30 || i === 60) digitar();
           await espera(100);
           const pos = ondeEsta();
           if (pos === null) continue;
