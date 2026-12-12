@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Produtos Flow — marcar produtos no YouTube Studio
 // @namespace    produtos-flow.cortes
-// @version      1.23.12
+// @version      1.23.13
 // @description  Escolhe produtos ligados ao convidado e ao assunto do corte, marca no Studio, distribui os tempos e PARA para conferência humana. Não salva nada sozinho. Sem IA.
 // @match        https://studio.youtube.com/*
 // @grant        GM_xmlhttpRequest
@@ -36,7 +36,7 @@
 
 (function () {
   'use strict';
-  const VERSAO = '1.23.12';
+  const VERSAO = '1.23.13';
 
   // ====================================================================================
   //  LISTAS — para acrescentar convidado ou tema, copie um bloco e troque os textos.
@@ -449,7 +449,7 @@
     { chaves: ['ansiedade', 'depressao', 'fazer terapia', 'faco terapia', 'terapeuta*', 'psicolog*', 'saude mental', 'burnout'], buscas: [['Livro ansiedade', [['livro'], ['ansiedade', 'mente', 'emoc*']]]] },
     { chaves: ['filosof*', 'nietzsche', 'platao', 'aristoteles', 'socrates', 'estoic*', 'seneca'], buscas: [['Livro filosofia', [['livro'], ['filosof*', 'estoic*']]], ['Meditações Marco Aurélio', [['meditacoes'], ['marco aurelio']]]] },
     { chaves: ['biblia', 'igreja*', 'jesus', 'fe crista'], buscas: [['Bíblia Sagrada', [['biblia']]]] },
-    { chaves: ['impressora 3d', 'impressoras 3d', 'impressao 3d', 'filamento*'], buscas: [['Impressora 3D', [['impressora'], ['3d']], ['caneta']], ['Filamento PLA impressora 3D', [['filamento'], ['pla', 'petg', '3d']]]] },
+    { chaves: ['impressora 3d', 'impressoras 3d', 'impressao 3d', 'filamento*'], buscas: [['Impressora 3D', [['impressora'], ['3d']], ['caneta']], ['Filamento PLA', [['filamento']]]] },
     { chaves: ['redes sociais', 'rede social', 'tiktok', 'vicio em tela', 'vicio no celular', 'dopamina'], buscas: [['Livro Nação Dopamina', [['dopamina']]], ['Livro vício em redes sociais', [['livro'], ['redes sociais', 'digital', 'celular']]]] },
     { chaves: ['inteligencia artificial', 'chatgpt', 'robo*', 'automacao'], buscas: [['Livro inteligência artificial', [['livro'], ['inteligencia artificial', 'ia']]]] },
     { chaves: ['videogame*', 'playstation', 'xbox', 'nintendo', 'ps5'], buscas: [['Controle PS5 DualSense', [['dualsense', 'controle']]], ['Headset gamer', [['headset']]]] },
@@ -1180,7 +1180,7 @@
       const busca = buscaDoNome(a.nome);
       const fortes = palavrasDoProduto(busca).slice(0, 3);
       if (!fortes.length) continue;
-      fila.push({ busca, exige: fortes.map(w => [w]), recusa: [], origem: 'aprovado', rotulo: 'aprovado antes', chaves: fortes });
+      fila.push({ busca, exige: fortes.map(w => [w]), recusa: [], origem: 'aprovado', rotulo: 'aprovado antes', chaves: fortes, igual: a.nome });
     }
     // produtos que JÁ VENDERAM (ou tiveram muito clique) neste canal e têm a ver com este corte (botão "📈 Vendas")
     for (const v of det.vendidos || []) {
@@ -1253,7 +1253,7 @@
     // o ASSUNTO DO CORTE vem antes do convidado
     for (const t of det.temas.filter(t => t.doCorte)) {
       for (const [b, exige, recusa] of girar(TEMAS[t.id].buscas).filter(([b]) => falada(b))) {
-        fila.push({ busca: b, exige: semLivro(exige), recusa: [...(recusa || []), ...(ehBuscaDeLivro(b) || exige.some(g => g.includes('livro')) ? RECUSA_LIVRO : [])], origem: 'tema', rotulo: t.nome, chaves: chavesDaBusca(b) });
+        fila.push({ busca: b, exige: semLivro(exige), recusa: [...(recusa || []), ...(ehBuscaDeLivro(b) || exige.some(g => g.includes('livro')) ? RECUSA_LIVRO : [])], origem: 'tema', rotulo: t.nome, chaves: chavesDaBusca(b), principal: t.id === det.temas[0].id });
       }
     }
     // palavras do título do corte (ex.: "trânsito", "lasanha", "6x1") — o assunto do corte manda
@@ -1302,6 +1302,9 @@
   function aceita(nomeProduto, q) {
     if (!nomeProduto) return false;
     if ((q.recusa || []).some(r => tem(nomeProduto, r))) return false;
+    // "aprovado antes": só vale o MESMO produto (12/12: a busca "Winshare" trazia um livro de copywriting e
+    // "Give Me Liberty!" trazia uma camiseta)
+    if (q.igual && !repetido(nomeProduto, q.igual)) return false;
     return q.exige.every(grupo => temAlgum(nomeProduto, grupo));
   }
 
@@ -1373,6 +1376,7 @@
       pega(achados.filter(p => p.origem === 'citado' && p.rotulo === 'assunto digitado'), alvo);
       pega(achados.filter(p => p.origem === 'citado' && /^livro (citado na fala|do autor citado)$/.test(p.rotulo)), alvo);
       pega(achados.filter(p => p.origem === 'citado' && p.rotulo === 'jogo citado no corte'), alvo);
+      pega(achados.filter(p => p.principal), Math.min(alvo, out.length + 4)); // vídeo longo: até 4 vagas do assunto principal
       pega(achados.filter(p => p.origem === 'aprovado'), Math.min(alvo, out.length + 4)); // já aprovados por vocês
       pega(achados.filter(p => p.origem === 'vendeu'), Math.min(alvo, out.length + 3));   // já venderam no canal
       // convidado que É o produto (Vinheteiro → teclado/piano): até 4 vagas, logo no começo
@@ -1510,10 +1514,12 @@
   // Texto do campo de horário do editor de tempos: m:ss:quadro (ou h:mm:ss:quadro em vídeo de 1 hora ou mais).
   // 1.23.7: em 0:30 vai "0:30:15" (meio segundo depois): com "0:30:00" o Studio às vezes arredondava para 0:29,9 e
   // recusava ("Não é possível adicionar nos primeiros 30 segundos") — Erik 08/12: "tem vez que entra e tem vez que não".
-  function valorDoCursor(seg, quadro) {
+  // horas = o campo do Studio está em h:mm:ss:quadro, o que acontece em VÍDEO de 1 hora ou mais, mesmo para um
+  // tempo antes de 1 h (12/12: num vídeo de 65 min, "4:30:00" era lido como 4 h 30 e o cursor não ia)
+  function valorDoCursor(seg, quadro, horas) {
     const ini = Math.round(seg);
     const q = String(quadro ?? (ini <= 30 ? 15 : 0)).padStart(2, '0');
-    return ini >= 3600
+    return horas || ini >= 3600
       ? Math.floor(ini / 3600) + ':' + String(Math.floor(ini % 3600 / 60)).padStart(2, '0') + ':' + String(ini % 60).padStart(2, '0') + ':' + q
       : Math.floor(ini / 60) + ':' + String(ini % 60).padStart(2, '0') + ':' + q;
   }
@@ -1848,13 +1854,14 @@
       registrar('Buscando: ' + q.busca);
       const vivas = await buscar(painel, q.busca);
       linhas = vivas.filter(l => !l.indisponivel).map(l => ({ nome: l.nome, img: l.img || '', loja: l.loja || '', marcado: !!l.marcado }));
-      try { GM_setValue(chave, JSON.stringify({ t: Date.now(), linhas: linhas.map(({ marcado, ...x }) => x) })); } catch {}
+      // busca sem resultado não fica guardada (pode ter sido o Studio demorando)
+      if (linhas.length) try { GM_setValue(chave, JSON.stringify({ t: Date.now(), linhas: linhas.map(({ marcado, ...x }) => x) })); } catch {}
       await humano();
     } else registrar('Busca guardada: ' + q.busca);
     const aceitos = [];
     for (const l of linhas) {
       if (l.marcado || !aceita(l.nome, q)) continue;
-      aceitos.push({ nome: l.nome, img: l.img, loja: l.loja, busca: q.busca, origem: q.origem, rotulo: q.rotulo, chaves: q.chaves || [], tempo: q.tempo });
+      aceitos.push({ nome: l.nome, img: l.img, loja: l.loja, busca: q.busca, origem: q.origem, rotulo: q.rotulo, chaves: q.chaves || [], tempo: q.tempo, ...(q.principal ? { principal: true } : {}) });
     }
     previa.alternativas.set(q.busca, aceitos);
     registrar('  ' + q.busca + ': ' + linhas.length + ' resultado(s), ' + aceitos.length + ' servem' + (guardada ? ' (guardada)' : ''));
@@ -1870,21 +1877,21 @@
     return c;
   }
   function lerAprovados(chaves) {
-    let banco = {}; try { banco = JSON.parse(GM_getValue('aprovados', '{}')); } catch {}
+    let banco = {}; try { banco = JSON.parse(GM_getValue('aprovados2', '{}')); } catch {}
     const out = [];
     for (const k of chaves) for (const x of (banco[k] || [])) if (!out.some(o => repetido(o.nome, x.nome))) out.push({ ...x, chave: k });
     return out.slice(0, 8);
   }
   function guardarAprovados(chaves, produtos) {
     if (!chaves.length || !produtos.length) return;
-    let banco = {}; try { banco = JSON.parse(GM_getValue('aprovados', '{}')); } catch {}
+    let banco = {}; try { banco = JSON.parse(GM_getValue('aprovados2', '{}')); } catch {}
     for (const k of chaves) {
       const lista = banco[k] || [];
       for (const p of produtos) { const i = lista.findIndex(x => repetido(x.nome, p.nome)); if (i >= 0) lista.splice(i, 1); lista.unshift({ nome: p.nome, busca: p.busca, t: Date.now() }); }
       banco[k] = lista.slice(0, 12);
     }
     const ks = Object.keys(banco); if (ks.length > 300) for (const k of ks.slice(0, ks.length - 300)) delete banco[k];
-    GM_setValue('aprovados', JSON.stringify(banco));
+    GM_setValue('aprovados2', JSON.stringify(banco));
   }
   async function marcarUm(painel, linha) {
     const antes = contagemMarcados(painel);
@@ -2103,12 +2110,19 @@
 
     const achados = []; const resumoBuscas = []; const pulados = [];
     previa.alternativas = new Map();
+    previa.consultas = new Map(); // busca → regra, para trocar um produto que sumir na hora de marcar
+    // VÍDEO LONGO (mais de 20 min): metade das vagas é do assunto principal (12/12: o de carro do Akita encheu as
+    // vagas com aprovados e assunto de passagem e nem chegou a buscar miniatura de carro)
+    if (!(duracaoVideo > 1200)) for (const q of plano) delete q.principal;
+    const doPrincipal = Math.ceil(faltam / 2);
     for (const q of plano) {
+      previa.consultas.set(q.busca, q);
       if (parar) throw Error('Parado por você.');
       // para quando já há candidatos de sobra
       // já tem candidato de sobra: pula as listas fixas (assunto, convidado, coringa), mas sempre
       // busca o que veio da fala, do que foi citado e do título do corte
-      if (!['fala', 'citado', 'titulo', 'convidado-produto', 'aprovado', 'vendeu'].includes(q.origem) && escolher(achados, faltam, recentes).length >= faltam && achados.length >= faltam + 3) { pulados.push(q); continue; }
+      const faltaPrincipal = q.principal && new Set(achados.filter(a => a.principal).map(a => a.busca)).size <= doPrincipal;
+      if (!faltaPrincipal && !['fala', 'citado', 'titulo', 'convidado-produto', 'aprovado', 'vendeu'].includes(q.origem) && escolher(achados, faltam, recentes).length >= faltam && achados.length >= faltam + 3) { pulados.push(q); continue; }
       const r = await buscarComCache(painel, q);
       for (const a of r.aceitos) achados.push(a);
       resumoBuscas.push({ busca: q.busca, resultados: r.total, aceitos: r.aceitos.length, guardada: r.guardada || undefined });
@@ -2141,12 +2155,21 @@
       if (parar) throw Error('Parado por você.');
       if (travou) break;
       const linhas = await buscar(painel, busca);
-      for (const p of lista) {
+      try { GM_setValue('busca:' + norm(busca), ''); } catch {} // o que estava guardado pode estar velho
+      for (let p of lista) {
         if (parar) throw Error('Parado por você.');
         // lê a linha de NOVO logo antes do clique (o Studio redesenha a lista depois de cada marcação)
         const achar = ls => ls.find(l => l.nome === p.nome && !l.marcado && !l.indisponivel);
-        const linha = achar(linhasDeProduto(painel)) || achar(linhas);
-        if (!linha) { registrar('Sumiu da busca, pulei: ' + p.nome); continue; }
+        let linha = achar(linhasDeProduto(painel)) || achar(linhas);
+        if (!linha) {
+          // 12/12: a lista guardada era velha e 3 de 8 sumiam ("abaixo do mínimo"): marca outro da MESMA busca
+          const q = previa.consultas && previa.consultas.get(busca);
+          const jaVai = nome => [...escolhidos, ...marcados].some(x => repetido(x.nome, nome));
+          linha = q ? linhasDeProduto(painel).find(l => !l.marcado && !l.indisponivel && aceita(l.nome, q) && !jaVai(l.nome)) : null;
+          if (!linha) { registrar('Sumiu da busca, pulei: ' + p.nome); continue; }
+          registrar('Sumiu da busca: ' + p.nome.slice(0, 40) + ' — marquei no lugar: ' + linha.nome.slice(0, 60));
+          p = { ...p, nome: linha.nome };
+        }
         const ok = await marcarUm(painel, linha);
         if (ok) { marcados.push(p); registrar('Marcado ' + (jaTem + marcados.length) + ': ' + p.nome); }
         else { registrar('O Studio não confirmou a marcação de: ' + p.nome + ' (pode ter chegado ao limite). Parei de marcar.'); travou = true; break; }
@@ -2317,7 +2340,57 @@
     registrar(cob.faltaProdutos ? 'Atenção: ' + linhas.length + ' produtos cobrem ' + mmss(cob.coberto) + ' de ' + mmss(cob.total) + '. ' + textoFaltam(cob.faltaProdutos, duracao) : videoLongo(duracao) ? 'Vídeo longo: ' + linhas.length + ' produtos (o limite do Studio), colados a partir de 0:30.' : 'Os tempos cobrem o vídeo todo, sem buraco.');
 
     // de trás para frente: o Studio corta um intervalo novo no começo do próximo
-    const naoConfirmados = [];
+    const naoConfirmados = [], semCursor = [];
+    let falhasSeguidas = 0;
+    // digita o horário no campo do cursor e confere se a agulha chegou: true = chegou, false = não, null = sem como ver.
+    // O campo e a agulha são procurados de novo a cada vez (o Studio redesenha o editor depois de cada tempo).
+    const tentarCursor = async (valor, alvo) => {
+      cursor = umVisivel(todos('ytcp-media-timestamp-input input', painel)) || cursor;
+      cabeca = umVisivel(todos('ytve-playhead#playhead[role="slider"], ytve-playhead[role="slider"]', painel)) || cabeca;
+      const digitar = () => {
+        cursor.focus();
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(cursor, valor);
+        cursor.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+        for (const tipo of ['keydown', 'keyup']) cursor.dispatchEvent(new KeyboardEvent(tipo, { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, composed: true, cancelable: true }));
+        cursor.dispatchEvent(new Event('change', { bubbles: true })); cursor.blur();
+      };
+      // pelo texto da agulha (m:ss:quadro ou h:mm:ss:quadro); sem agulha, pelo vídeo do editor
+      const ondeEsta = () => {
+        const m = /^(?:(\d+):)?(\d+):([0-5]\d):(\d+)$/.exec((cabeca?.textContent || '').trim());
+        if (m) return Number(m[1] || 0) * 3600 + Number(m[2]) * 60 + Number(m[3]);
+        const v = todos('video', painel).find(x => x.duration > 0 && Number.isFinite(x.currentTime));
+        return v ? v.currentTime : null;
+      };
+      digitar();
+      let viu = false, redigitou = false;
+      // vídeo longo: o player demora a carregar um trecho novo; espera 5 s e digita de novo na metade
+      for (const t0 = Date.now(); Date.now() - t0 < 5000;) {
+        await espera(100);
+        const pos = ondeEsta();
+        if (pos !== null) { viu = true; if (Math.abs(pos - alvo) < 1) return true; }
+        if (!redigitou && Date.now() - t0 > 2500) { redigitou = true; digitar(); }
+      }
+      return viu ? false : null;
+    };
+    // o formato vem do que o campo mostra e do tamanho do VÍDEO; se não andar, tenta o outro formato
+    const moverCursor = async (alvo, quadro) => {
+      const mostra = String((cursor && (cursor.value || cursor.placeholder)) || cabeca?.textContent || '').trim();
+      const horas = duracao >= 3600 || mostra.split(':').length >= 4;
+      for (let volta = 0; volta < 2; volta++) {
+        for (const h of [horas, !horas]) {
+          const r = await tentarCursor(valorDoCursor(alvo, quadro, h), alvo);
+          if (r === null) registrar('Aviso: não consegui conferir onde o cursor parou (' + mmss(alvo) + '). Confira esse tempo na Parada 2.');
+          if (r !== false) return true;
+        }
+        // aba escondida: o Chrome para de atualizar a tela do Studio. Espera você voltar e tenta de novo.
+        if (!document.hidden) break;
+        registrar('Deixe a aba do Studio na frente: escondida, o cursor não anda. Estou esperando…');
+        while (document.hidden) { if (parar) throw Error('Parado por você.'); await espera(500); }
+        await espera(1500);
+      }
+      return false;
+    };
+    // de trás para frente: o Studio corta um intervalo novo no começo do próximo
     for (let k = plano.length - 1; k >= 0; k--) {
       if (parar) throw Error('Parado por você.');
       const passo = plano[k];
@@ -2326,39 +2399,14 @@
       if (!linha) throw Error('Não achei mais a linha do produto ' + (lk + 1) + ' (' + (nomes[lk] || '?') + ').');
       if (linha.marcado) { registrar('Já tinha tempo, pulei: ' + linha.nome.slice(0, 60)); continue; }
       let ini = Math.round(passo.inicio);
-      // vídeo de 1 hora ou mais: h:mm:ss:quadro (antes ia "75:00:00" e o cursor não andava); em 0:30 vai "0:30:15"
-      const moverCursor = async (valor, alvo) => {
-        const digitar = () => {
-          cursor.focus();
-          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(cursor, valor);
-          cursor.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
-          for (const tipo of ['keydown', 'keyup']) cursor.dispatchEvent(new KeyboardEvent(tipo, { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true }));
-          cursor.dispatchEvent(new Event('change', { bubbles: true })); cursor.blur();
-        };
-        digitar();
-        // confere se o cursor chegou: pelo texto da agulha (m:ss:quadro ou h:mm:ss:quadro); sem agulha, pelo vídeo do editor
-        const ondeEsta = () => {
-          const m = /^(?:(\d+):)?(\d+):([0-5]\d):(\d+)$/.exec((cabeca?.textContent || '').trim());
-          if (m) return Number(m[1] || 0) * 3600 + Number(m[2]) * 60 + Number(m[3]);
-          const v = todos('video', painel).find(x => x.duration > 0 && Number.isFinite(x.currentTime));
-          return v ? v.currentTime : null;
-        };
-        let posicionou = false, semComoConferir = true;
-        // vídeo longo: o player demora a carregar um trecho novo (12/12: parou no 5º tempo de um vídeo de 65 min).
-        // Espera até 10 s e digita o mesmo tempo de novo aos 3 s e aos 6 s.
-        for (let i = 0; i < 100; i++) {
-          if (i === 30 && semComoConferir) break;
-          if (i === 30 || i === 60) digitar();
-          await espera(100);
-          const pos = ondeEsta();
-          if (pos === null) continue;
-          semComoConferir = false;
-          if (Math.abs(pos - alvo) < 1) { posicionou = true; break; }
-        }
-        if (semComoConferir) { posicionou = true; registrar('Aviso: não consegui conferir onde o cursor parou (' + mmss(alvo) + '). Confira esse tempo na Parada 2.'); }
-        if (!posicionou) throw Error('O Studio não moveu o cursor para ' + mmss(alvo) + '. Nenhum tempo foi colocado nesse ponto.');
-      };
-      await moverCursor(valorDoCursor(ini), ini);
+      if (!(await moverCursor(ini))) {
+        // um que falhar não derruba os outros; dois seguidos = o editor não está respondendo
+        semCursor.push(mmss(ini) + ' ' + linha.nome.slice(0, 40));
+        registrar('Atenção: o Studio não moveu o cursor para ' + mmss(ini) + '. Esse tempo ficou sem pôr: ' + linha.nome.slice(0, 60));
+        if (++falhasSeguidas >= 2) throw Error('O Studio não moveu o cursor para ' + mmss(ini) + '. Parei depois de 2 falhas seguidas; os tempos já colocados continuam.');
+        continue;
+      }
+      falhasSeguidas = 0;
       linha = acharLinha(lk);
       if (!linha || linha.marcado) throw Error('A linha do produto ' + (lk + 1) + ' mudou durante a operação.');
       const intervalosNaTela = () => raizes(painel).map(r => (r.textContent || '')).join(' ').match(/\d+:\d{2}(?::\d{2})?\s*[-–]\s*\d+:\d{2}/g)?.length || 0;
@@ -2384,7 +2432,7 @@
       if (!feito && ini <= 31 && linhaAgora && !linhaAgora.marcado && /primeiros 30 segundos|first 30 seconds/i.test((linhaAgora.escopo || linhaAgora.add).innerText || '')) {
         registrar('O Studio recusou 0:30 ("primeiros 30 segundos"): tentei de novo em 0:31 — ' + linha.nome.slice(0, 50));
         ini = 31;
-        await moverCursor(valorDoCursor(31, 0), 31);
+        await moverCursor(31, 0);
         linha = linhaAgora;
         feito = await clicarEsperar();
       }
@@ -2394,6 +2442,7 @@
     }
     etapa = 'conferir-tempos';
     if (naoConfirmados.length) registrar('Confira com atenção (o Studio não confirmou): ' + naoConfirmados.map(n => n.slice(0, 40)).join('; '));
+    if (semCursor.length) registrar('Ponha na mão (o cursor não foi): ' + semCursor.join('; '));
     registrar('PARADA PARA CONFERÊNCIA: tempos colocados. Confira e clique em "Pronto" no Studio.');
     mostrarFinal();
   }
@@ -2609,11 +2658,11 @@
     let marcados = {}, rec = [], apr = {};
     try { marcados = JSON.parse(GM_getValue('pf-marcados', '') || '{}'); } catch {}
     try { rec = JSON.parse(GM_getValue('recentes', '[]')); } catch {}
-    try { apr = JSON.parse(GM_getValue('aprovados', '{}')); } catch {}
+    try { apr = JSON.parse(GM_getValue('aprovados2', '{}')); } catch {}
     const teste = nomesDoTeste(marcados[id], rec, tLeg);
     const r = semOsDoTeste(rec, apr, teste.nomes, teste.desde);
     GM_setValue('recentes', JSON.stringify(r.recentes));
-    GM_setValue('aprovados', JSON.stringify(r.aprovados));
+    GM_setValue('aprovados2', JSON.stringify(r.aprovados));
     delete marcados[id]; GM_setValue('pf-marcados', JSON.stringify(marcados));
     GM_setValue('legenda:' + id, ''); GM_setValue('fala:' + id, '');
     GM_setValue('pf-buscas-zeradas', String(Date.now()));
