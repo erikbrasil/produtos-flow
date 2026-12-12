@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Produtos Flow — marcar produtos no YouTube Studio
 // @namespace    produtos-flow.cortes
-// @version      1.23.13
+// @version      1.24.0
 // @description  Escolhe produtos ligados ao convidado e ao assunto do corte, marca no Studio, distribui os tempos e PARA para conferência humana. Não salva nada sozinho. Sem IA.
 // @match        https://studio.youtube.com/*
 // @grant        GM_xmlhttpRequest
@@ -36,7 +36,7 @@
 
 (function () {
   'use strict';
-  const VERSAO = '1.23.13';
+  const VERSAO = '1.24.0';
 
   // ====================================================================================
   //  LISTAS — para acrescentar convidado ou tema, copie um bloco e troque os textos.
@@ -3043,25 +3043,14 @@
     -webkit-backdrop-filter:blur(14px) saturate(180%);backdrop-filter:blur(14px) saturate(180%);
     box-shadow:0 22px 60px rgba(0,0,0,.55),0 2px 8px rgba(0,0,0,.35)}
   #pf-painel.aberto+#pf-vidro{display:block;transform-origin:calc(100% - 36px) calc(100% + 48px);animation:pf-abre .38s cubic-bezier(.2,.9,.3,1.15) both}
-  /* ÍCONE: sacola vermelha. Ela pula e o logo Flow (o "produto") pula atrasado, sobe mais e cai depois.
-     1.23.1 "sacolinha parada" (Erik, enquete 07/12): parada ela NÃO anima (a animação sem fim deixava o Studio lento
-     para digitar no Opera). Só pula com o mouse em cima (já começa pulando: atraso -3.9s) e quando está trabalhando (.pensando). */
+  /* ÍCONE: etiqueta de preço (12/12). Balança presa pelo furinho.
+     1.23.1 "parada" (Erik, enquete 07/12): parada ela NÃO anima (a animação sem fim deixava o Studio lento
+     para digitar no Opera). Só balança com o mouse em cima e quando está trabalhando (.pensando). */
   .pf-carro{width:84%;height:84%;display:block;overflow:visible}
-  .pf-carro .pf-corpo{transform-box:view-box;transform-origin:32px 62px}
-  .pf-carro .pf-cai{transform-box:view-box;transform-origin:32px 44px}
-  .pf-carro .pf-sombra{transform-box:fill-box;transform-origin:center}
-  #pf-botao:not(.pensando):hover .pf-carro .pf-corpo{animation:pf-pula 5s cubic-bezier(.3,.7,.4,1) -3.9s infinite}
-  #pf-botao:not(.pensando):hover .pf-carro .pf-cai{animation:pf-pula-logo 5s cubic-bezier(.3,.7,.4,1) -3.9s infinite}
-  #pf-botao:not(.pensando):hover .pf-carro .pf-sombra{animation:pf-sombra 5s ease-in-out -3.9s infinite}
-  .pensando .pf-carro .pf-corpo{animation:pf-pula2 2.6s cubic-bezier(.3,.7,.4,1) infinite}
-  .pensando .pf-carro .pf-cai{animation:pf-pula-logo2 2.6s cubic-bezier(.3,.7,.4,1) infinite}
-  .pensando .pf-carro .pf-sombra{animation:pf-sombra2 2.6s ease-in-out infinite}
-  @keyframes pf-pula{0%,79%,100%{transform:translateY(0) scale(1)}82%{transform:translateY(0) scale(1.07,.9)}86.5%{transform:translateY(-8px) scale(.96,1.05)}91%{transform:translateY(0) scale(1.05,.94)}94%{transform:translateY(0) scale(1)}}
-  @keyframes pf-pula-logo{0%,81%,100%{transform:translateY(0) rotate(0)}83.5%{transform:translateY(1px)}88.5%{transform:translateY(-15px) rotate(-9deg)}93%{transform:translateY(2px) rotate(3deg)}96%{transform:translateY(-3px) rotate(-1deg)}98.5%{transform:translateY(0) rotate(0)}}
-  @keyframes pf-sombra{0%,79%,100%{transform:scaleX(1);opacity:.4}86.5%{transform:scaleX(.6);opacity:.18}91%{transform:scaleX(1.1);opacity:.45}}
-  @keyframes pf-pula2{0%,58%,100%{transform:translateY(0) scale(1)}63%{transform:translateY(0) scale(1.07,.9)}71%{transform:translateY(-8px) scale(.96,1.05)}79%{transform:translateY(0) scale(1.05,.94)}85%{transform:translateY(0) scale(1)}}
-  @keyframes pf-pula-logo2{0%,62%,100%{transform:translateY(0) rotate(0)}67%{transform:translateY(1px)}76%{transform:translateY(-15px) rotate(-9deg)}84%{transform:translateY(2px) rotate(3deg)}89%{transform:translateY(-3px) rotate(-1deg)}94%{transform:translateY(0) rotate(0)}}
-  @keyframes pf-sombra2{0%,58%,100%{transform:scaleX(1);opacity:.4}71%{transform:scaleX(.6);opacity:.18}79%{transform:scaleX(1.1);opacity:.45}}
+  .pf-carro .pf-corpo{transform-box:view-box;transform-origin:45.6px 28.6px}
+  #pf-botao:not(.pensando):hover .pf-carro .pf-corpo{animation:pf-balanca 3s ease-in-out infinite}
+  .pensando .pf-carro .pf-corpo{animation:pf-balanca 2.2s ease-in-out infinite}
+  @keyframes pf-balanca{0%,62%,100%{transform:rotate(0)}8%{transform:rotate(-17deg)}19%{transform:rotate(12deg)}30%{transform:rotate(-8deg)}41%{transform:rotate(5deg)}52%{transform:rotate(-2deg)}}
   /* A: o painel abre saindo do botão redondo */
   @keyframes pf-abre{from{opacity:0;transform:scale(.3)}}
   /* B: cartões de produto entram um por um */
@@ -3095,6 +3084,27 @@
   .pf-nota{position:relative;width:46px;height:22px;border-radius:4px;display:grid;place-items:center;font:700 9px -apple-system,system-ui,"Segoe UI",sans-serif;color:rgba(255,255,255,.95);
     background:#3aa864;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.35);opacity:.4;filter:blur(.5px);transform:translate(var(--dx,0px),var(--dy,0px));transition:transform .6s cubic-bezier(.2,.8,.3,1)}
   .pf-nota::before{content:"";position:absolute;width:12px;height:12px;border-radius:50%;left:5px;top:5px;background:rgba(255,255,255,.28)}
+  /* MOVIMENTO 1.24.0: ✓ que se desenha, caixinhas, seta que abre, cartões vazios e o reflexo do botão */
+  .pf-ck svg,.pf-caixa svg{width:14px;height:14px;overflow:visible}
+  .pf-ck path,.pf-caixa path{fill:none;stroke:currentColor;stroke-width:3.4;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:24;stroke-dashoffset:24;transition:stroke-dashoffset .28s cubic-bezier(.3,0,.2,1) .06s}
+  .pf-card.on .pf-ck path,.pf-nativa:checked+.pf-caixa path{stroke-dashoffset:0}
+  #pf-painel input.pf-nativa{position:absolute;opacity:0;width:1px;height:1px;margin:0;pointer-events:none}
+  .pf-caixa{width:18px;height:18px;flex:none;border-radius:6px;border:1.5px solid rgba(255,255,255,.4);display:grid;place-items:center;color:#fff;transition:background .18s,border-color .18s}
+  .pf-nativa:checked+.pf-caixa{background:#0a84ff;border-color:#0a84ff}
+  .pf-nativa:focus-visible+.pf-caixa{outline:2px solid #64b5ff;outline-offset:2px}
+  .pf-seta{margin-left:6px;vertical-align:-2px;opacity:.55;overflow:visible;transition:opacity .2s}
+  .pf-seta path{transition:stroke-dashoffset .24s cubic-bezier(.2,.8,.2,1),transform .26s cubic-bezier(.2,1.3,.4,1)}
+  .pf-seta path:first-child{stroke-dashoffset:1}
+  summary:hover>.pf-seta{opacity:1}
+  summary:hover>.pf-seta path:first-child{stroke-dashoffset:0}
+  summary:hover>.pf-seta path:last-child{transform:translateX(2px)}
+  .pf-esq{display:flex;gap:11px;align-items:center;padding:9px 11px;margin-bottom:7px;border-radius:18px;background:rgba(255,255,255,.05)}
+  .pf-esq>span{flex:1;display:flex;flex-direction:column;gap:8px}
+  .pf-esq i{display:block;border-radius:6px;background:rgba(255,255,255,.09)}
+  #pf-botao .pf-carro{transition:transform .2s ease}
+  .pf-reflexo{position:absolute;inset:0;border-radius:50%;pointer-events:none;opacity:0;transition:opacity .25s,transform .12s;background:radial-gradient(circle,rgba(255,255,255,.34),rgba(255,255,255,0) 56%)}
+  #pf-painel.pf-parado *,#pf-botao.pf-parado *{animation:none!important;transition:none!important}
+  #pf-painel.pf-parado .pf-notas{display:none}
   @media (prefers-reduced-motion:reduce){#pf-botao *,#pf-painel,#pf-painel *,#pf-painel::before,#pf-painel *::after,#pf-vidro{animation:none!important;transition:none!important}.pf-notas{display:none}}
   #pf-painel{position:fixed;right:18px;bottom:102px;z-index:2147483647;width:384px;max-height:calc(100vh - 130px);overflow:auto;border-radius:30px;padding:16px;display:none;color:#f2f2f7;font-size:13px;line-height:1.45;
     background:transparent;border:1px solid transparent;box-shadow:none;scrollbar-width:thin}
@@ -3226,24 +3236,271 @@
   const limpar = box => { while (box.firstChild) box.removeChild(box.firstChild); return box; };
   const cinza = (...f) => el('div', { style: 'color:#999;margin-top:4px' }, ...f);
 
-  // Ícone: carrinho de supermercado com a logo do canal (arquivo enviado pela equipe) jogada dentro
+  // ====================================================================================
+  //  MOVIMENTO (1.24.0, 12/12, Erik: "manda o produtos flow fazer animação também"): as 20 animações do
+  //  vídeo que ele mandou, as mesmas da Entrada. Cada uma roda UMA vez quando algo muda (nada em loop) e
+  //  mexe só em posição, tamanho e transparência. Não roda com "reduzir movimento", com a aba escondida nem
+  //  com ⚙ Ajustes › Animações desligado. Só enfeita o painel: não lê nem mexe em nada do Studio.
+  // ====================================================================================
+  const MOV = (() => {
+    const NS = 'http://www.w3.org/2000/svg';
+    const SAI = 'cubic-bezier(.4,0,1,1)', ENTRA = 'cubic-bezier(.2,.8,.2,1)', MOLA = 'cubic-bezier(.2,1.35,.4,1)';
+    const ESPERA = /^\W{0,3}(Aguardando|Procurando|Buscando|Marcando|Lendo|Colocando|Conferindo|Carregando|Abrindo|Esperando|Salvando|Pegando|Parando)/i;
+    const ERRADO = /^\W{0,3}(Erro|Deu erro|Não |Nao |Esse arquivo não|Escolha |Espere )/i;
+    const reduz = () => { try { return matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+    const quer = () => { try { return GM_getValue('pf-movimento', true) !== false; } catch (e) { return true; } };
+    const ligado = () => quer() && !reduz();
+    const pode = e => !document.hidden && ligado() && (!e || typeof e.animate === 'function');
+    const naTela = e => !!e && e.isConnected && e.getClientRects().length > 0;
+    const relativo = e => { if (e && getComputedStyle(e).position === 'static') e.style.position = 'relative'; };
+    const depoisDe = (a, f) => { a.finished.then(f, f); return a; };
+    const peca = (tag, estilo, pai) => { const e = document.createElement(tag); e.setAttribute('aria-hidden', 'true'); Object.assign(e.style, estilo); if (pai) pai.append(e); return e; };
+    // ponto de partida de faíscas/confete dentro de "pai" (o centro de "alvo", ou x,y)
+    const ninho = (pai, x, y) => { relativo(pai); const w = peca('span', { position: 'absolute', left: x + 'px', top: y + 'px', width: '0', height: '0', pointerEvents: 'none', zIndex: '5' }, pai); w.dataset.movPeca = '1'; return w; };
+    const centro = (alvo, pai) => { const a = alvo.getBoundingClientRect(), b = pai.getBoundingClientRect(); return [a.left - b.left + a.width / 2, a.top - b.top + a.height / 2]; };
+    const ponto = (w, s, cor, redondo = true) => peca('span', { position: 'absolute', left: (-s / 2) + 'px', top: (-s / 2) + 'px', width: s + 'px', height: s + 'px', borderRadius: redondo ? '50%' : '1px', background: cor }, w);
+    const px = n => n.toFixed(1) + 'px';
+
+    // 2: número que muda — só os dígitos novos sobem, um atrás do outro
+    function numero(el, txt) {
+      if (!el) return;
+      const velho = el.textContent; if (velho === txt) return;
+      let p = 0; while (p < velho.length && p < txt.length && velho[p] === txt[p]) p++;
+      let s = 0; while (s < velho.length - p && s < txt.length - p && velho[velho.length - 1 - s] === txt[txt.length - 1 - s]) s++;
+      const meio = txt.slice(p, txt.length - s);
+      if (!pode(el) || !naTela(el) || !/\d/.test(meio) || !/^[\s\d%+·.,:]{1,8}$/.test(meio)) { el.textContent = txt; return; }
+      const dig = [...meio].map(c => { const x = document.createElement('span'); x.textContent = c; x.style.display = 'inline-block'; return x; });
+      el.replaceChildren(document.createTextNode(txt.slice(0, p)), ...dig, document.createTextNode(txt.slice(txt.length - s)));
+      dig.forEach((x, i) => { if (!/\s/.test(x.textContent)) x.animate([{ opacity: 0, transform: 'translateY(60%) scale(.8)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: i * 45, easing: MOLA, fill: 'backwards' }); });
+      setTimeout(() => { if (el.textContent === txt) el.textContent = txt; }, dig.length * 45 + 340);
+    }
+    // 3 + 13 + 14: o aviso troca — o velho sai, o novo entra palavra por palavra; aviso de espera ganha um brilho
+    let vez = 0;
+    const limparAviso = sp => { const b = sp.parentElement; if (b) for (const j of b.querySelectorAll(':scope > [data-mov-brilho],:scope > [data-mov-fantasma]')) j.remove(); };
+    function aviso(sp, msg) {
+      msg = String(msg === null || msg === undefined ? '' : msg);
+      const velho = sp.textContent;
+      if (velho === msg) return;
+      const t = ++vez;
+      limparAviso(sp);
+      sp.textContent = msg;
+      if (!msg || msg.length > 420 || !pode(sp) || !naTela(sp)) return;
+      if (velho && velho.replace(/\d+/g, '#') === msg.replace(/\d+/g, '#')) { sp.textContent = velho; numero(sp, msg); return; }
+      const bolha = sp.parentElement; relativo(bolha);
+      if (velho) {
+        const g = peca('span', { position: 'absolute', left: sp.offsetLeft + 'px', top: sp.offsetTop + 'px', width: sp.offsetWidth + 'px', maxHeight: sp.offsetHeight + 'px', overflow: 'hidden', color: getComputedStyle(sp).color, pointerEvents: 'none' }, bolha);
+        g.dataset.movFantasma = '1'; g.textContent = velho;
+        depoisDe(g.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-9px)' }], { duration: 130, easing: SAI, fill: 'forwards' }), () => g.remove());
+      }
+      const palavras = [];
+      sp.replaceChildren(...msg.split(/(\s+)/).filter(Boolean).map(p => { if (/^\s+$/.test(p)) return document.createTextNode(p); const x = document.createElement('span'); x.textContent = p; x.style.display = 'inline-block'; palavras.push(x); return x; }));
+      let maior = 0;
+      palavras.slice(0, 40).forEach((x, k) => { const atraso = 70 + k * 18; maior = atraso; x.animate([{ opacity: 0, transform: 'translateY(5px)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: atraso, easing: ENTRA, fill: 'backwards' }); });
+      setTimeout(() => { if (t !== vez || sp.textContent !== msg) return; sp.textContent = msg; if (ESPERA.test(msg)) brilho(sp, t); }, maior + 340);
+      if (ERRADO.test(msg)) tremer(document.querySelector('#pf-acoes button') || sp);
+    }
+    // 14: a luz passa duas vezes pelo texto e para (3 janelas, sem máscara)
+    function brilho(sp, t) {
+      if (t !== vez || !pode(sp) || !naTela(sp)) return;
+      const bolha = sp.parentElement; relativo(bolha);
+      const w = sp.offsetWidth, h = sp.offsetHeight, B = Math.max(70, Math.round(w * .38)), op = { duration: 1150, iterations: 2, easing: 'cubic-bezier(.45,0,.55,1)' };
+      for (const [f, o] of [[1, .3], [.6, .45], [.28, 1]]) {
+        const L = Math.round(B * f), dx = Math.round((B - L) / 2);
+        const jan = peca('span', { position: 'absolute', left: (sp.offsetLeft + dx) + 'px', top: sp.offsetTop + 'px', width: L + 'px', height: h + 'px', overflow: 'hidden', pointerEvents: 'none', opacity: String(o) }, bolha);
+        jan.dataset.movBrilho = '1';
+        const cop = peca('span', { position: 'absolute', left: (-dx) + 'px', top: '0', width: w + 'px', color: '#fff' }, jan);
+        cop.textContent = sp.textContent;
+        cop.animate([{ transform: 'translateX(' + B + 'px)' }, { transform: 'translateX(' + (-w) + 'px)' }], op);
+        depoisDe(jan.animate([{ transform: 'translateX(' + (-B) + 'px)' }, { transform: 'translateX(' + w + 'px)' }], op), () => jan.remove());
+      }
+      sp.animate([{ opacity: 1 }, { opacity: .55, offset: .1 }, { opacity: .55, offset: .9 }, { opacity: 1 }], { duration: 2300 });
+    }
+    // 10: tremida que vai diminuindo
+    function tremer(el) {
+      if (!pode(el) || !naTela(el)) return;
+      el.animate([{ transform: 'none' }, { transform: 'translateX(-7px)' }, { transform: 'translateX(6px)' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(2.5px)' }, { transform: 'translateX(-1px)' }, { transform: 'none' }], { duration: 480, easing: 'ease-out' });
+    }
+    // 15: um ponto de luz dá uma volta pela borda (no máximo 1× a cada 20 s na mesma peça)
+    const bordaEm = new WeakMap();
+    function borda(box, cor) {
+      const agora = Date.now();
+      if (!pode(box) || !naTela(box) || agora - (bordaEm.get(box) || 0) < 20000) return;
+      bordaEm.set(box, agora); relativo(box);
+      const W = box.offsetWidth, H = box.offsetHeight, r = Math.min(parseFloat(getComputedStyle(box).borderTopLeftRadius) || 0, W / 2, H / 2), P = 30;
+      const fio = peca('span', { position: 'absolute', inset: '-1px', borderRadius: 'inherit', border: '1.5px solid ' + cor, pointerEvents: 'none', zIndex: '7' }, box);
+      const luz = peca('span', { position: 'absolute', left: (-P / 2 - .75) + 'px', top: (-P / 2 - .75) + 'px', width: P + 'px', height: P + 'px', borderRadius: '50%', pointerEvents: 'none', zIndex: '8', background: 'radial-gradient(circle,#fff 0 9%,' + cor + ' 24%,transparent 68%)' }, box);
+      const pts = [[W / 2, 0]], arco = (cx, cy, a0) => { for (let i = 1; i <= 4; i++) { const a = a0 + i * Math.PI / 8; pts.push([cx + Math.cos(a) * r, cy + Math.sin(a) * r]); } };
+      pts.push([W - r, 0]); arco(W - r, r, -Math.PI / 2); pts.push([W, H - r]); arco(W - r, H - r, 0); pts.push([r, H]); arco(r, H - r, Math.PI / 2); pts.push([0, r]); arco(r, r, Math.PI); pts.push([W / 2, 0]);
+      const acum = [0]; for (let i = 1; i < pts.length; i++) acum.push(acum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+      const tot = acum[acum.length - 1] || 1;
+      const ks = pts.map((p, i) => ({ transform: 'translate(' + px(p[0]) + ',' + px(p[1]) + ')', offset: acum[i] / tot }));
+      ks[0].opacity = 0; ks[1].opacity = 1; ks[ks.length - 2].opacity = 1; ks[ks.length - 1].opacity = 0;
+      depoisDe(luz.animate(ks, { duration: 1100, easing: 'cubic-bezier(.45,.05,.4,1)', fill: 'both' }), () => luz.remove());
+      depoisDe(fio.animate([{ opacity: 0 }, { opacity: .85, offset: .2 }, { opacity: .85, offset: .7 }, { opacity: 0 }], { duration: 1100, fill: 'both' }), () => fio.remove());
+    }
+    // 18: faíscas (como o coração do "curtir")
+    function faiscas(el, cor, pai) {
+      pai = pai || (el && el.parentElement);
+      if (!pai || !pode(el) || !naTela(el)) return;
+      const [x, y] = centro(el, pai), w = ninho(pai, x, y), cores = [cor, '#fff', cor, '#64D2FF', cor, '#fff', '#FFD60A', cor];
+      cores.forEach((c, i) => {
+        const a = (i / cores.length) * Math.PI * 2 + (Math.random() - .5) * .6, d = 13 + Math.random() * 9;
+        ponto(w, i % 2 ? 3 : 4, c).animate([{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: 'translate(' + px(Math.cos(a) * d) + ',' + px(Math.sin(a) * d) + ') scale(.2)', opacity: 0 }], { duration: 520, easing: 'cubic-bezier(.1,.7,.3,1)', fill: 'both' });
+      });
+      setTimeout(() => w.remove(), 700);
+    }
+    // 4 + 7: terminou — um ✓ verde se desenha e sai confete
+    function pronto(box) {
+      if (!pode(box) || !naTela(box)) return;
+      const w = ninho(box, box.offsetWidth - 22, 12);
+      const svg = document.createElementNS(NS, 'svg'); for (const [k, v] of [['width', 22], ['height', 22], ['viewBox', '0 0 18 18']]) svg.setAttribute(k, v);
+      Object.assign(svg.style, { position: 'absolute', left: '-11px', top: '-11px', overflow: 'visible' });
+      const c = document.createElementNS(NS, 'circle'); for (const [k, v] of [['cx', 9], ['cy', 9], ['r', 9], ['fill', '#30D158']]) c.setAttribute(k, v);
+      const p = document.createElementNS(NS, 'path'); for (const [k, v] of [['d', 'M5 9.4l2.6 2.6L13 6.6'], ['fill', 'none'], ['stroke', '#fff'], ['stroke-width', 2.3], ['stroke-linecap', 'round'], ['stroke-linejoin', 'round'], ['pathLength', 1], ['stroke-dasharray', 1]]) p.setAttribute(k, v);
+      svg.append(c, p); w.append(svg);
+      svg.animate([{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'scale(1.14)', offset: .6 }, { opacity: 1, transform: 'none' }], { duration: 440, easing: 'ease-out' });
+      p.animate([{ strokeDashoffset: '1' }, { strokeDashoffset: '0' }], { duration: 320, delay: 170, easing: 'ease-out', fill: 'both' });
+      const cores = ['#30D158', '#FFD60A', '#64D2FF', '#FF9F0A', '#BF5AF2', '#fff'];
+      for (let i = 0; i < 22; i++) {
+        const q = ponto(w, i % 3 ? 4 : 6, cores[i % cores.length], false);
+        const x = -20 - Math.random() * 150, alto = -(8 + Math.random() * 40), cai = 20 + Math.random() * 40, giro = (Math.random() < .5 ? -1 : 1) * (240 + Math.random() * 420);
+        q.animate([{ transform: 'translate(0,0) rotate(0deg)', opacity: 1, easing: 'cubic-bezier(.15,.7,.35,1)' }, { transform: 'translate(' + px(x * .55) + ',' + px(alto) + ') rotate(' + (giro * .45).toFixed(0) + 'deg)', opacity: 1, offset: .38, easing: 'cubic-bezier(.5,0,.85,.6)' }, { transform: 'translate(' + px(x) + ',' + px(cai) + ') rotate(' + giro.toFixed(0) + 'deg)', opacity: 0 }], { duration: 1150 + Math.random() * 350, delay: 90 + i * 8, fill: 'both' });
+      }
+      depoisDe(svg.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.45)' }], { duration: 260, delay: 2000, easing: SAI, fill: 'forwards' }), () => w.remove());
+    }
+    // 8: o que está no mouse sobe e os vizinhos sobem um pouco
+    function grupo(box, sel) {
+      const todos = () => [...box.querySelectorAll(sel)];
+      const ir = i => { const on = i >= 0 && pode(); todos().forEach((d, k) => { const x = Math.abs(k - i); d.style.transition = 'translate .26s cubic-bezier(.2,1.4,.4,1), transform .18s ease, background .25s, color .25s, box-shadow .25s'; d.style.translate = on && x === 0 ? '0 -4px' : on && x === 1 ? '0 -1.5px' : ''; }); };
+      box.addEventListener('pointerover', ev => { const d = ev.target.closest && ev.target.closest(sel); if (d) ir(todos().indexOf(d)); });
+      box.addEventListener('pointerleave', () => ir(-1));
+    }
+    // 9: os cartões saem de uma pilha e se espalham
+    function pilha(ws) {
+      if (!ws.length || !pode(ws[0]) || !naTela(ws[0])) return;
+      const topo = ws[0].offsetTop;
+      ws.slice(0, 7).forEach((w, i) => w.animate([{ transform: 'translateY(' + (topo - w.offsetTop + i * 4) + 'px) scale(' + (1 - i * .025) + ')', opacity: i < 3 ? 1 - i * .25 : 0 }, { transform: 'none', opacity: 1 }], { duration: 440, delay: 80 + i * 30, easing: MOLA, fill: 'backwards' }));
+    }
+    // 5: do "+ Mais sugestões" sai uma gota que vira o cartão novo
+    function gota(botao, cartao, pai) {
+      if (!cartao || !pode(cartao) || !naTela(cartao) || !naTela(botao)) return;
+      const [x0, y0] = centro(botao, pai), [x1, y1] = centro(cartao, pai), w = ninho(pai, 0, 0), em = (x, y, esc) => 'translate(' + px(x) + ',' + px(y) + ') scale(' + esc + ')';
+      ponto(w, 18, '#3d9bff').animate([{ transform: em(x0, y0, '.5'), opacity: 1 }, { transform: em((x0 + x1) / 2, (y0 + y1) / 2, '.7,1.7'), opacity: 1, offset: .5 }, { transform: em(x1, y1, '1.8,.5'), opacity: 1, offset: .85 }, { transform: em(x1, y1, '.2'), opacity: 0 }], { duration: 520, easing: 'ease-in', fill: 'both' });
+      cartao.animate([{ opacity: 0, transform: 'scale(.9,1.12)' }, { opacity: 1, transform: 'scale(1.03,.95)', offset: .6 }, { opacity: 1, transform: 'none' }], { duration: 420, delay: 430, easing: 'ease-out', fill: 'backwards' });
+      setTimeout(() => w.remove(), 900);
+    }
+    // 11: o produto trocado se desfaz em pontinhos e o novo aparece no lugar
+    function desfazer(el, pai) {
+      if (!pode(el) || !naTela(el)) return;
+      const r = el.getBoundingClientRect(), b = pai.getBoundingClientRect(), w = ninho(pai, r.left - b.left, r.top - b.top);
+      for (let i = 0; i < 24; i++) {
+        const x = Math.random() * r.width, y = Math.random() * r.height;
+        ponto(w, 2 + Math.random() * 3, i % 3 ? 'rgba(255,255,255,.75)' : '#64b5ff').animate([{ transform: 'translate(' + px(x) + ',' + px(y) + ')', opacity: 1 }, { transform: 'translate(' + px(x + (Math.random() - .5) * 26) + ',' + px(y - 8 - Math.random() * 22) + ') scale(.2)', opacity: 0 }], { duration: 420 + Math.random() * 220, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'both' });
+      }
+      setTimeout(() => w.remove(), 800);
+    }
+    const chega = el => { if (pode(el) && naTela(el)) el.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 0, transform: 'translateY(6px)', offset: .3 }, { opacity: 1, transform: 'none' }], { duration: 440, easing: ENTRA }); };
+    // 16: a caixa nasce do botão que a abriu
+    function crescer(el, botao) {
+      if (!pode(el) || !naTela(el)) return;
+      const r = el.getBoundingClientRect(), d = botao && botao.getBoundingClientRect();
+      el.style.transformOrigin = d ? px(d.left + d.width / 2 - r.left) + ' ' + px(d.top + d.height / 2 - r.top) : '100% 0';
+      el.animate([{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'none' }], { duration: 340, easing: MOLA });
+    }
+    // 17: fecha mais rápido do que abre
+    function fechar(el, depois) {
+      if (!pode(el) || !naTela(el)) { if (depois) depois(); return; }
+      let feito = false;
+      const a = el.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.86)' }], { duration: 140, easing: SAI, fill: 'forwards' });
+      el.pfSaindo = () => { feito = true; a.cancel(); el.pfSaindo = null; };
+      const fim = () => { if (feito) return; feito = true; el.pfSaindo = null; if (depois) depois(); a.cancel(); };
+      a.finished.then(fim, () => {}); setTimeout(fim, 400);
+    }
+    const voltar = el => { if (el && el.pfSaindo) { el.pfSaindo(); return true; } return false; };
+    // 19: a seta se estica quando o mouse passa
+    function seta(linha) {
+      const svg = document.createElementNS(NS, 'svg'); for (const [k, v] of [['width', 14], ['height', 14], ['viewBox', '0 0 16 16'], ['fill', 'none'], ['stroke', 'currentColor'], ['stroke-width', 1.8], ['stroke-linecap', 'round'], ['stroke-linejoin', 'round'], ['aria-hidden', 'true']]) svg.setAttribute(k, v);
+      svg.setAttribute('class', 'pf-seta');
+      const cabo = document.createElementNS(NS, 'path'); for (const [k, v] of [['d', 'M3 8h9'], ['pathLength', 1], ['stroke-dasharray', 1]]) cabo.setAttribute(k, v);
+      const ponta = document.createElementNS(NS, 'path'); ponta.setAttribute('d', 'M7.5 3.5 12 8l-4.5 4.5');
+      svg.append(cabo, ponta); linha.append(svg);
+    }
+    // 6: o ícone do botão troca girando
+    function icone(b, txt) {
+      if (b.textContent === txt) return;
+      b.textContent = txt;
+      if (pode(b) && naTela(b)) b.animate([{ transform: 'rotate(-90deg) scale(.4)', opacity: .2 }, { transform: 'none', opacity: 1 }], { duration: 320, easing: MOLA });
+    }
+    // 6: os botões de baixo trocam (INICIAR ↔ Parar ↔ Marcar) crescendo no lugar
+    function trocou(caixa) {
+      if (!pode(caixa) || !naTela(caixa)) return;
+      [...caixa.children].forEach((b, i) => b.animate([{ opacity: 0, transform: 'scale(.82)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: i * 45, easing: MOLA, fill: 'backwards' }));
+    }
+    // 13: etiquetas entram uma atrás da outra
+    const itens = els => { [...els].forEach((e, k) => { if (pode(e)) e.animate([{ opacity: 0, transform: 'translateY(7px)' }, { opacity: 1, transform: 'none' }], { duration: 280, delay: 40 + Math.min(k, 20) * 28, easing: ENTRA, fill: 'backwards' }); }); };
+    // 12: enquanto procura, três cartões vazios (parados) no lugar das sugestões
+    function esqueleto(box) {
+      if (!box || !pode(box) || (box.firstChild && box.style.display !== 'none')) return;
+      while (box.firstChild) box.firstChild.remove();
+      box.style.display = 'block';
+      const g = peca('div', {}, box); g.dataset.movEsqueleto = '1';
+      for (let i = 0; i < 3; i++) {
+        const c = peca('div', {}, g); c.className = 'pf-esq';
+        peca('i', { width: '36px', height: '46px' }, c);
+        const linhas = peca('span', {}, c); peca('i', { width: (86 - i * 9) + '%', height: '10px' }, linhas); peca('i', { width: (48 + i * 6) + '%', height: '8px' }, linhas);
+        c.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 300, delay: i * 90, easing: ENTRA, fill: 'backwards' });
+      }
+    }
+    const semEsqueleto = box => { const g = box && box.querySelector('[data-mov-esqueleto]'); if (g) { g.remove(); if (!box.firstChild) box.style.display = 'none'; } };
+    // 1: o desenho do botão redondo inclina em 3D com um brilho embaixo do mouse
+    function inclinar(botao) {
+      const luz = peca('span', {}, botao); luz.className = 'pf-reflexo';
+      const desenho = () => botao.querySelector('.pf-carro');
+      botao.addEventListener('pointermove', ev => {
+        if (!pode(botao)) return;
+        const r = botao.getBoundingClientRect(), x = (ev.clientX - r.left) / r.width - .5, y = (ev.clientY - r.top) / r.height - .5, d = desenho();
+        if (d) d.style.transform = 'perspective(190px) rotateX(' + (-y * 28).toFixed(1) + 'deg) rotateY(' + (x * 28).toFixed(1) + 'deg)';
+        luz.style.transform = 'translate(' + px(x * 34) + ',' + px(y * 34) + ')'; luz.style.opacity = '1';
+      });
+      botao.addEventListener('pointerleave', () => { const d = desenho(); if (d) d.style.transform = ''; luz.style.opacity = '0'; });
+    }
+    return { ligado, aviso, numero, tremer, borda, faiscas, pronto, grupo, pilha, gota, desfazer, chega, crescer, fechar, voltar, seta, icone, trocou, itens, esqueleto, semEsqueleto, inclinar };
+  })();
+  // 7: o ✓ do cartão é um traço, para poder se desenhar
+  function tique() {
+    const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
+    s.setAttribute('viewBox', '0 0 24 24'); p.setAttribute('d', 'M4 12.5l5 5L20 6.5'); s.append(p);
+    return s;
+  }
+  // 20: caixinha desenhada no lugar da caixa comum dos Ajustes (a caixa de verdade continua lá, escondida)
+  function caixaDesenhada(input) {
+    input.classList.add('pf-nativa');
+    const c = document.createElement('span'); c.className = 'pf-caixa'; c.setAttribute('aria-hidden', 'true'); c.append(tique());
+    input.addEventListener('change', () => { if (input.checked) MOV.faiscas(c, '#0a84ff'); });
+    return c;
+  }
+
+  // Logo do canal (arquivo enviado pela equipe): branca; na etiqueta ela entra pintada de preto
   const LOGO_FLOW = 'data:image/png;base64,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';
-  function iconeCarrinho() {
+  let nIcone = 0;
+  function iconeEtiqueta() {
     const NS = 'http://www.w3.org/2000/svg';
     const n = (tag, at) => { const e = document.createElementNS(NS, tag); for (const k in at) e.setAttribute(k, at[k]); return e; };
-    // Ícone escolhido pelo Erik (01/12): SACOLA vermelha com alça; o logo Flow é o "produto" dentro dela.
-    // Grupos separados para animar: sombra (no chão), corpo (a sacola pula) e pf-cai (o logo pula atrasado).
-    const svg = n('svg', { viewBox: '0 0 64 70', class: 'pf-carro', 'aria-hidden': 'true' });
-    svg.append(n('ellipse', { class: 'pf-sombra', cx: '32', cy: '65', rx: '18', ry: '2.6', fill: '#000', opacity: '.4' }));
-    const corpo = n('g', { class: 'pf-corpo' });
-    corpo.append(
-      n('path', { d: 'M12 24h40l-3 36H15z', fill: '#ff453a', stroke: '#fff', 'stroke-width': '2.5', 'stroke-linejoin': 'round' }),
-      n('path', { d: 'M15.5 27.5h33', stroke: 'rgba(255,255,255,.35)', 'stroke-width': '1.4', 'stroke-linecap': 'round' }),
-      n('path', { d: 'M23 24v-5a9 9 0 0 1 18 0v5', fill: 'none', stroke: '#fff', 'stroke-width': '3', 'stroke-linecap': 'round' }));
-    svg.append(corpo);
-    const cai = n('g', { class: 'pf-cai' }), giro = n('g', { transform: 'rotate(-10 32 43)' });
-    giro.append(n('image', { href: LOGO_FLOW, x: '13', y: '32', width: '38', height: '22', preserveAspectRatio: 'xMidYMid meet' }));
-    cai.append(giro); svg.append(cai);
+    // Logo escolhida pelo Erik (12/12, a nº 1 de 10): ETIQUETA de preço branca com o logo Flow em preto.
+    // (A sacola vermelha de 01/12 saiu: "logo feia".) O grupo pf-corpo balança preso pelo furinho.
+    const id = 'pf-etq-' + (++nIcone); // o desenho aparece 2 vezes na tela: cada um com o seu degradê
+    const svg = n('svg', { viewBox: '0 0 64 64', class: 'pf-carro', 'aria-hidden': 'true' });
+    const defs = n('defs', {}), grad = n('linearGradient', { id, x1: '0', y1: '0', x2: '1', y2: '1' });
+    grad.append(n('stop', { offset: '0', 'stop-color': '#ffffff' }), n('stop', { offset: '1', 'stop-color': '#d9d9df' }));
+    defs.append(grad);
+    const corpo = n('g', { class: 'pf-corpo' }), giro = n('g', { transform: 'rotate(-14 32 32)' });
+    const logo = n('image', { href: LOGO_FLOW, x: '12', y: '23', width: '29', height: '17.7', preserveAspectRatio: 'xMidYMid meet' });
+    logo.style.filter = 'brightness(0)';
+    giro.append(
+      n('path', { d: 'M9 20a5 5 0 0 1 5-5h27l16 17-16 17H14a5 5 0 0 1-5-5z', fill: 'url(#' + id + ')' }),
+      n('circle', { cx: '46', cy: '32', r: '3.2', fill: '#17171a' }),
+      logo);
+    corpo.append(giro); svg.append(defs, corpo);
     return svg;
   }
   // mostra de onde vem a transcrição (Pasta / Arquivo / Legenda do YouTube)
@@ -3286,7 +3543,7 @@
     const b = document.getElementById('pf-atualizar');
     if (b) { b.classList.toggle('nova', nova); b.title = nova ? 'Versão nova ' + v + ': clique para atualizar' : 'Procurar versão nova (você está na ' + VERSAO + ')'; }
     const f = document.getElementById('pf-faixa-nova');
-    if (f) { f.style.display = nova ? '' : 'none'; f.firstChild.textContent = 'Versão nova: ' + v; }
+    if (f) { const escondida = f.style.display === 'none'; f.style.display = nova ? '' : 'none'; f.firstChild.textContent = 'Versão nova: ' + v; if (nova && escondida) { MOV.chega(f); MOV.borda(f.querySelector('button'), '#3ea6ff'); } }
   }
   async function procurarAtualizacao(manual) {
     try {
@@ -3381,8 +3638,8 @@
     lendoVendas = false;
     try { window.close(); } catch {}
   }
-  // Ao abrir o painel: acha sozinho a transcrição deste vídeo na pasta guardada (o clique no botão
-  // vermelho já serve para o navegador liberar a leitura da pasta).
+  // Ao abrir o painel: acha sozinho a transcrição deste vídeo na pasta guardada (o clique na etiqueta
+  // já serve para o navegador liberar a leitura da pasta).
   function procurarNaPastaAoAbrir() {
     const id = idDoVideo() || location.pathname;
     if (transcricaoArquivo && transcricaoArquivo.id !== id) { transcricaoArquivo = null; atualizarFonte(); }
@@ -3530,10 +3787,21 @@
     if (document.getElementById('pf-botao')) return;
     const estilo = document.createElement('style'); estilo.textContent = CSS;
     (document.head || document.documentElement).append(estilo);
-    const botao = el('button', { id: 'pf-botao', title: 'Produtos Flow', 'aria-label': 'Produtos Flow' }); botao.append(iconeCarrinho());
+    const botao = el('button', { id: 'pf-botao', title: 'Produtos Flow', 'aria-label': 'Produtos Flow' }); botao.append(iconeEtiqueta());
     botao.append(el('div', { class: 'pf-lente' }), el('div', { class: 'pf-tinta' }), el('div', { class: 'pf-borda' })); // vidro (atrás do ícone)
+    // fecha o painel (e o vidro atrás dele) mais rápido do que abre
+    const fecharPainel = () => {
+      const p = document.getElementById('pf-painel'), v = document.getElementById('pf-vidro');
+      document.documentElement.removeAttribute('data-produtos-flow-aberto');
+      MOV.fechar(v); MOV.fechar(p, () => p.classList.remove('aberto'));
+    };
     botao.onclick = () => {
-      const aberto = document.getElementById('pf-painel').classList.toggle('aberto');
+      const p = document.getElementById('pf-painel'), v = document.getElementById('pf-vidro');
+      MOV.voltar(v);
+      // clicou de novo enquanto fechava: volta a abrir
+      const aberto = MOV.voltar(p) || !p.classList.contains('aberto');
+      if (!aberto) { fecharPainel(); return; }
+      p.classList.add('aberto');
       // sinal para os outros scripts da página (ex.: o Envio pode se esconder enquanto este painel está aberto)
       document.documentElement.toggleAttribute('data-produtos-flow-aberto', aberto);
       if (aberto) try { ajustarVidroPainel(); } catch (e) {}
@@ -3550,6 +3818,7 @@
     const autoCx = el('input', { type: 'checkbox', id: 'pf-auto' }); autoCx.checked = cfg.auto;
     const autoListaCx = el('input', { type: 'checkbox', id: 'pf-auto-lista' }); autoListaCx.checked = cfg.autoLista;
     const notasCx = el('input', { type: 'checkbox', id: 'pf-notas-cx' }); notasCx.checked = GM_getValue('notas', true) !== false;
+    const movCx = el('input', { type: 'checkbox', id: 'pf-mov-cx' }); movCx.checked = GM_getValue('pf-movimento', true) !== false;
     const dica = el('input', { type: 'text', id: 'pf-dica', placeholder: 'Assunto do corte (opcional): mochila, livro O Capital', title: 'Palavras separadas por vírgula. Vêm antes de tudo e são buscadas do jeito que você escreveu (para livro, escreva "livro ...").', style: 'width:100%;margin-top:10px' });
     if (!cfg.dica) cfg.dica = dicaGuardada();
     dica.value = cfg.dica;
@@ -3645,7 +3914,7 @@
     botaoPedido.onclick = () => { copiarPedidoGPT().catch(e => status('Erro: ' + e.message)); };
     botaoResposta.onclick = () => { if (ocupado) { status('Espere terminar o que está rodando.'); return; } colarRespostaGPT().catch(e => status('Erro: ' + e.message)); };
     const marca = el('div', { class: 'pf-marca' });
-    const icone = el('div', { class: 'pf-icone' }); icone.append(iconeCarrinho());
+    const icone = el('div', { class: 'pf-icone' }); icone.append(iconeEtiqueta());
     marca.append(icone, el('div', {}, el('div', {}, 'Produtos Flow ', el('small', {}, 'v' + VERSAO)), el('div', { class: 'pf-pensa' }, 'procurando produtos…')));
     const verDetalhes = el('button', { id: 'pf-ver-detalhes' }, '☰ Detalhes');
     const avisarRod = el('button', { id: 'pf-avisar-rod' }, '⚑ Avisar erro');
@@ -3669,9 +3938,10 @@
       el('section', { id: 'pf-aviso', style: 'display:none' }),
       el('section', { id: 'pf-ajustes', style: 'display:none' },
         el('h4', {}, 'Ajustes'),
-        el('label', {}, autoCx, ' Automático (cobrir o vídeo todo)'), el('br'),
-        el('label', { title: 'Desligado: o vídeo aberto pela lista "Produtos do Erik" espera você clicar em ▶ INICIAR (bom para mostrar o passo a passo).' }, autoListaCx, ' Começar sozinho quando abro pela lista'), el('br'),
-        el('label', {}, notasCx, ' Notinhas no fundo do painel'), el('br'),
+        el('label', {}, autoCx, caixaDesenhada(autoCx), ' Automático (cobrir o vídeo todo)'), el('br'),
+        el('label', { title: 'Desligado: o vídeo aberto pela lista "Produtos do Erik" espera você clicar em ▶ INICIAR (bom para mostrar o passo a passo).' }, autoListaCx, caixaDesenhada(autoListaCx), ' Começar sozinho quando abro pela lista'), el('br'),
+        el('label', {}, notasCx, caixaDesenhada(notasCx), ' Notinhas no fundo do painel'), el('br'),
+        el('label', { title: 'Desligue se o computador ficar lento: o painel fica parado.' }, movCx, caixaDesenhada(movCx), ' Animações'), el('br'),
         el('label', {}, 'Quantos (manual) ', alvo),
         el('label', {}, 'Máximo ', maximo),
         el('label', {}, 'Mínimo ', minimo),
@@ -3685,9 +3955,23 @@
           coringas, salvarCoringas)),
       el('section', { id: 'pf-registro', style: 'display:none' }, el('h4', {}, 'Registro'), el('div', { id: 'pf-log' })),
       el('div', { class: 'pf-rodape' }, avisarRod, copiar, vendasRod, zerarRod, verDetalhes));
-    engrenagem.onclick = () => { const a = document.getElementById('pf-ajustes'); a.style.display = a.style.display === 'none' ? 'block' : 'none'; };
-    verDetalhes.onclick = () => { const r = document.getElementById('pf-registro'); r.style.display = r.style.display === 'none' ? 'block' : 'none'; };
-    avisarRod.onclick = () => abrirAviso();
+    engrenagem.onclick = () => {
+      const a = document.getElementById('pf-ajustes'), abrir = a.style.display === 'none';
+      a.style.display = abrir ? 'block' : 'none';
+      MOV.icone(engrenagem, abrir ? '✕' : '⚙');
+      if (abrir) MOV.crescer(a, engrenagem);
+    };
+    verDetalhes.onclick = () => { const r = document.getElementById('pf-registro'); r.style.display = r.style.display === 'none' ? 'block' : 'none'; if (r.style.display === 'block') MOV.crescer(r, verDetalhes); };
+    avisarRod.onclick = () => { abrirAviso(); MOV.crescer(document.getElementById('pf-aviso'), avisarRod); };
+    // movimento: botão que inclina, vizinhos que sobem, seta nas linhas que abrem e o liga/desliga dos Ajustes
+    const parado = () => { for (const e of [botao, painel]) e.classList.toggle('pf-parado', !movCx.checked); };
+    movCx.addEventListener('change', () => { GM_setValue('pf-movimento', movCx.checked); parado(); });
+    parado();
+    MOV.inclinar(botao);
+    MOV.grupo(painel.querySelector('.pf-bolinhas'), '.pf-bolinha');
+    MOV.grupo(painel.querySelector('.pf-fontes'), '.pf-fonte');
+    MOV.grupo(painel.querySelector('.pf-rodape'), 'button');
+    for (const s of painel.querySelectorAll('summary')) MOV.seta(s);
     setTimeout(() => atualizarFonte(), 0);
     // vidro do painel: camada logo DEPOIS do painel (o CSS mostra com "#pf-painel.aberto+#pf-vidro"), do mesmo tamanho dele
     const vidro = el('div', { id: 'pf-vidro', 'aria-hidden': 'true' }, el('div', { class: 'pf-tinta' }), el('div', { class: 'pf-borda' }));
@@ -3706,7 +3990,7 @@
     numero(maximo, 'Máximo de produtos', 'maximo', 10);
     // não deixa o teclado do painel acionar atalhos do Studio
     for (const tipo of ['keydown', 'keyup', 'keypress']) painel.addEventListener(tipo, e => e.stopPropagation());
-    fechar.onclick = () => { painel.classList.remove('aberto'); document.documentElement.removeAttribute('data-produtos-flow-aberto'); };
+    fechar.onclick = fecharPainel;
     autoCx.onchange = () => { cfg.auto = autoCx.checked; GM_setValue('auto', cfg.auto); };
     autoListaCx.onchange = () => {
       cfg.autoLista = autoListaCx.checked; GM_setValue('auto-lista', cfg.autoLista);
@@ -3725,7 +4009,7 @@
   }
 
   function status(msg) {
-    const s = document.getElementById('pf-status'); if (s) s.textContent = msg;
+    const s = document.getElementById('pf-status'); if (s) MOV.aviso(s, msg);
     const l = document.getElementById('pf-log'); if (l) { l.textContent = log.map(x => x.t + '  ' + x.msg).join('\n'); l.scrollTop = l.scrollHeight; }
   }
   function limparStatus() { const s = document.getElementById('pf-status'); if (s) s.textContent = ''; }
@@ -3799,7 +4083,7 @@
     const passo = agora => { const f = Math.min(1, (agora - t0) / dur); pinta(Math.round(de + (ate - de) * (1 - Math.pow(1 - f, 3)))); if (f < 1) elem._pfNum = requestAnimationFrame(passo); };
     elem._pfNum = requestAnimationFrame(passo);
   }
-  function acoes(...botoes) { const a = document.getElementById('pf-acoes'); limpar(a); a.append(...botoes); }
+  function acoes(...botoes) { const a = document.getElementById('pf-acoes'); limpar(a); a.append(...botoes); MOV.trocou(a); }
   const btn = (txt, fn, classe = '') => el('button', { class: 'pf ' + classe, onclick: fn }, txt);
 
   function acoesInicio() {
@@ -3831,6 +4115,7 @@
       d.palavras && d.palavras.length ? el('div', {}, el('b', {}, 'Palavras usadas na busca: '), ...etiquetas(d.palavras)) : null,
       d.tituloEpisodio ? cinza('Episódio completo: ' + d.tituloEpisodio) : null,
       ...Object.entries(d.wiki || {}).map(([k, v]) => cinza('Wikipédia (' + k + '): ' + v.slice(0, 140) + '…'))].filter(Boolean));
+    det.addEventListener('toggle', () => { if (det.open) MOV.itens(det.querySelectorAll('.pf-tag')); });
   }
 
   const ROTULO_ORIGEM = { gpt: 'sugestão do ChatGPT', aprovado: 'aprovado antes', vendeu: 'já vendeu no canal', 'convidado-produto': 'do convidado', fala: 'assunto falado no corte', citado: 'citado no corte', tema: 'assunto do corte', titulo: 'palavra do corte (título/fala)', convidado: 'convidado', 'tema-ep': 'assunto do episódio', coringa: 'coringa' };
@@ -3838,6 +4123,7 @@
   function mostrarSugestoes(candidatos, faltam, jaTem, escolhidosAntes) {
     const box = limpar(document.getElementById('pf-conf'));
     box.style.display = 'block';
+    const jaNaLista = new Set((ultimosCandidatos || []).map(p => p.nome)); // para a gota: quais são novos
     ultimosCandidatos = candidatos;
     const caixas = candidatos.map((p, i) => {
       const c = el('input', { type: 'checkbox' });
@@ -3888,7 +4174,8 @@
       const falta = Number.isFinite(previa.duracao) ? Math.max(0, produtosParaCobrir(previa.duracao) - n - jaTem) : 0;
       // F: o número do botão sobe (ou desce) contando até o novo valor
       const texto = k => (k ? '✓ Marcar ' + k + ' produto' + (k > 1 ? 's' : '') + (falta ? (videoLongo(previa.duracao) ? ' · cabem mais ' : ' · faltam ') + falta : '') : 'Escolha um produto');
-      animarNumero(marcar, nMostrado, n, k => { marcar.textContent = texto(k); });
+      if (nMostrado && MOV.ligado()) MOV.numero(marcar, texto(n)); // o dígito novo sobe
+      else animarNumero(marcar, nMostrado, n, k => { marcar.textContent = texto(k); });
       nMostrado = n;
       try { mais.classList.toggle('pf-destaque', falta > 0); } catch {}
       caixas.forEach(x => x.card.classList.toggle('on', x.c.checked));
@@ -3912,21 +4199,22 @@
             const op = el('div', { class: 'pf-opcao' });
             const mini = el('div', { class: 'pf-foto pf-mini' }); if (a.img) { const im = el('img', { src: a.img, alt: '', referrerpolicy: 'no-referrer' }); im.onerror = () => im.remove(); mini.append(im); }
             op.append(mini, el('div', {}, el('div', { class: 'pf-nome' }, a.nome), el('div', { class: 'pf-sub' }, a.loja || 'mesma busca')));
-            op.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); const velho = x.wrap; x.p = { ...a, tempo: Number.isFinite(p.tempo) ? p.tempo : a.tempo }; x.c.checked = true; velho.replaceWith(montarCard(x)); atualizar(); status('Trocado por: ' + a.nome); };
+            op.onclick = ev => { ev.preventDefault(); ev.stopPropagation(); const velho = x.wrap; MOV.desfazer(x.card, box); x.p = { ...a, tempo: Number.isFinite(p.tempo) ? p.tempo : a.tempo }; x.c.checked = true; velho.replaceWith(montarCard(x)); atualizar(); MOV.chega(x.wrap); status('Trocado por: ' + a.nome); };
             opcoes.append(op);
           }
           opcoes.style.display = 'block';
+          MOV.crescer(opcoes, trocar);
         } else opcoes.style.display = 'none';
       };
-      x.card = el('label', { class: 'pf-card', title: 'busca: ' + p.busca }, c, el('div', { class: 'pf-ck' }, '✓'), foto, el('div', { style: 'flex:1;min-width:0' }, el('div', { class: 'pf-nome' }, p.nome), el('div', { class: 'pf-sub' }, sub)), trocar);
-      c.onchange = atualizar;
+      x.card = el('label', { class: 'pf-card', title: 'busca: ' + p.busca }, c, el('div', { class: 'pf-ck' }, tique()), foto, el('div', { style: 'flex:1;min-width:0' }, el('div', { class: 'pf-nome' }, p.nome), el('div', { class: 'pf-sub' }, sub)), trocar);
+      c.onchange = () => { atualizar(); if (c.checked) MOV.faiscas(x.card.querySelector('.pf-ck'), '#0a84ff', box); };
       x.wrap = el('div', {}, x.card, opcoes);
       return x.wrap;
     };
     caixas.forEach((x, i) => {
       const w = montarCard(x);
       // B: na primeira vez, os cartões entram um por um
-      if (!escolhidosAntes) { w.classList.add('pf-entra'); w.style.animationDelay = Math.min(i, 12) * 60 + 'ms'; }
+      if (!escolhidosAntes && !MOV.ligado()) { w.classList.add('pf-entra'); w.style.animationDelay = Math.min(i, 12) * 60 + 'ms'; }
       lista.append(w);
     });
     const todosL = el('a', {}, 'Todos'), nenhumL = el('a', {}, 'Nenhum');
@@ -3964,6 +4252,15 @@
       el('div', { class: 'pf-rotulo' }, 'Onde cada produto vai aparecer'), barra, escala, aviso].filter(Boolean));
     atualizar();
     acoes(marcar, mais, btn('Cancelar', () => { etapa = 'inicio'; acoesInicio(); status('Cancelado. Nada foi marcado.'); }, 'sec'));
+    if (!escolhidosAntes) {
+      // primeira vez: os cartões saem da pilha e a luz corre no botão de marcar
+      MOV.pilha([...lista.children]);
+      MOV.borda(marcar, '#64b5ff');
+    } else {
+      // "+ Mais sugestões": cada cartão novo sai do botão como uma gota
+      const novos = caixas.filter(x => !jaNaLista.has(x.p.nome));
+      if (novos.length && MOV.ligado()) { lista.scrollTop = novos[0].wrap.offsetTop - lista.offsetTop; novos.slice(0, 5).forEach(x => MOV.gota(mais, x.wrap, box)); }
+    }
   }
 
   // Botão de avisar: abre um relatório no GitHub do script (o Claude lê de lá) e copia o relatório completo.
@@ -4023,6 +4320,7 @@
         pouco ? 'Abaixo do mínimo de ' + cfg.minimo + ': dá para marcar mais à mão no Studio.' : 'Confira na janela do Studio; tire ou ponha à mão o que quiser.'),
       el('details', { style: 'margin-top:6px' }, el('summary', {}, 'Ver a lista'), el('ol', { id: 'pf-lista' }, ...marcados.map(p => el('li', {}, p.nome + ' ', el('span', { style: 'color:#888' }, '(' + p.rotulo + ')')))))].filter(Boolean));
     acoes(btn('✔ Está certo — marcar os tempos', () => rodar(etapaTempos)), btn('Parar aqui', () => { etapa = 'inicio'; acoesInicio(); status('Parado. Nada mais será feito.'); }, 'sec'));
+    MOV.borda(document.querySelector('#pf-acoes button'), pouco ? '#ff9f0a' : '#30d158');
   }
 
   function mostrarFinal() {
@@ -4037,6 +4335,7 @@
         el('b', {}, 'Tempos colocados.'), ' Confira no Studio e clique em ', el('b', {}, 'Pronto'), ' (em vídeo publicado, depois ', el('b', {}, 'Salvar'), ').',
         falta ? el('div', { style: 'margin-top:4px' }, videoLongo(ultimaCobertura.duracao) ? textoFaltam(falta, ultimaCobertura.duracao) : 'Ficou buraco: faltam ' + falta + ' produto(s) para cobrir o vídeo todo (cada um cobre até 1 min).') : null)].filter(Boolean));
     acoes(btn('Fechar / novo vídeo', () => { etapa = 'inicio'; cfg.dica = ''; guardarDica(''); const d = document.getElementById('pf-dica'); if (d) d.value = ''; acoesInicio(); status('Pronto para o próximo vídeo.'); }, 'sec'));
+    MOV.pronto(box); // ✓ que se desenha e confete
   }
 
   async function rodar(fn, opcoes = {}) {
@@ -4044,6 +4343,7 @@
     ocupado = true; parar = false; acoesRodando();
     const pensar = on => { for (const id of ['pf-painel', 'pf-botao']) { const e = document.getElementById(id); if (e) e.classList.toggle('pensando', on); } };
     pensar(true);
+    if (fn === etapaProdutos) MOV.esqueleto(document.getElementById('pf-conf')); // cartões vazios enquanto procura
     try { await fn(); }
     catch (e) {
       registrar('ERRO: ' + e.message, diagnostico());
@@ -4061,7 +4361,7 @@
       box.style.display = 'block';
       limpar(box).append(el('div', { class: 'pf-alerta' }, el('b', {}, 'Deu erro: '), e.message, el('br'), 'Para avisar, use "⚑ Avisar erro" ou "⧉ Relatório" aqui embaixo.'));
       acoes(btn('▶ INICIAR', () => rodar(etapaProdutos), 'pf-brilho'), ...(etapa === 'conferir-produtos' ? [btn('Tentar só os tempos', () => rodar(etapaTempos), 'sec')] : []));
-    } finally { ocupado = false; pensar(false); try { atualizarFonte(); } catch {} }
+    } finally { ocupado = false; pensar(false); MOV.semEsqueleto(document.getElementById('pf-conf')); try { atualizarFonte(); } catch {} }
   }
 
   function diagnostico() {
