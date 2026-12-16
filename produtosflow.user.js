@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Produtos Flow — marcar produtos no YouTube Studio
 // @namespace    produtos-flow.cortes
-// @version      1.24.0
+// @version      1.24.2
 // @description  Escolhe produtos ligados ao convidado e ao assunto do corte, marca no Studio, distribui os tempos e PARA para conferência humana. Não salva nada sozinho. Sem IA.
 // @match        https://studio.youtube.com/*
 // @grant        GM_xmlhttpRequest
@@ -36,7 +36,7 @@
 
 (function () {
   'use strict';
-  const VERSAO = '1.24.0';
+  const VERSAO = '1.24.2';
 
   // ====================================================================================
   //  LISTAS — para acrescentar convidado ou tema, copie um bloco e troque os textos.
@@ -52,6 +52,9 @@
     { nome: 'Alexandre de Moraes', apelidos: ['alexandre de moraes', 'moraes', 'xandao'], buscas: ['Alexandre de Moraes livro', 'Alexandre de Moraes Direito Constitucional'], exige: ['moraes'] },
     { nome: 'Gilmar Mendes', apelidos: ['gilmar mendes', 'gilmar'], buscas: ['Gilmar Mendes livro'], exige: ['gilmar mendes'] },
     { nome: 'Luís Roberto Barroso', apelidos: ['luis roberto barroso', 'barroso'], buscas: ['Luís Roberto Barroso livro'], exige: ['barroso'] },
+    // 15/12 (Erik: "ta mt ruim esses produtos"): no corte "Is Daniel Vorcaro OUR Elon Musk? … BANCO MASTER" (c7FMUCRrEWc) o time
+    // marcou caneca e camiseta meme do Vorcaro (6 produtos, nenhum livro); o script só sabia "livro banco master".
+    { nome: 'Daniel Vorcaro', apelidos: ['daniel vorcaro', 'vorcaro'], buscas: ['Camiseta Vorcaro', 'Caneca Daniel Vorcaro'], exige: ['vorcaro'] },
     { nome: 'Flávio Dino', apelidos: ['flavio dino'], buscas: ['Flávio Dino livro'], exige: ['flavio dino'] },
     // POLÍTICOS (eleições 2026): livro e camiseta (e o filme, quando existe). Contam se estão no título OU se são
     // falados 2+ vezes no corte. Nome curto ("Flávio", "Eduardo", "Michelle") só conta se "Bolsonaro" também for falado
@@ -123,6 +126,16 @@
     // Júlio Balestrin (fisiculturista, patrocinado pela Max Titanium): o Cortes do Flow já marcou caneca/camiseta maromba
     { nome: 'Júlio Balestrin', apelidos: ['julio balestrin', 'balestrin', 'juliao'], legenda: ['balestrini'], buscas: ['Caneca maromba', 'Camiseta maromba', 'Kit whey protein creatina', 'Pré-treino Max Titanium', 'Camiseta dry fit'], exige: ['balestrin'], exigePorBusca: true, produtoProprio: true, temas: ['fitness', 'roca'] },
     { nome: 'Renato Cariani', apelidos: ['renato cariani', 'cariani'], legenda: ['cariane'], buscas: ['Caneca Renato Cariani', 'Camiseta Renato Cariani', 'Caneca maromba', 'Kit whey protein creatina'], exige: ['cariani'], exigePorBusca: true, produtoProprio: true, temas: ['fitness'] },
+    // 1.24.2 (agenda de 14–18/12, Erik: "deixa engatilhado antes de rolar"). Estudo de 16/12 com o Agent Reach: 248 vídeos de OUTROS
+    // canais citando Boris, Greenwald, El Gato e Xaxá e 26 do próprio Flow: NENHUM tem produto marcado (só 2 de canais gringos, merch
+    // deles). Ou seja, não há venda dessas pessoas para copiar. O que existe (conferido na Amazon BR): os livros do Greenwald e do Boris.
+    // Glenn Greenwald: os 2 livros dele em português (Sem Lugar para se Esconder, Em Defesa da Democracia)
+    { nome: 'Glenn Greenwald', apelidos: ['glenn greenwald', 'greenwald'], legenda: ['glen', 'greenwood', 'grinwald'], buscas: ['Sem lugar para se esconder', 'Em Defesa da Democracia Glenn Greenwald', 'Glenn Greenwald livro'], exige: ['greenwald'], exigePorBusca: true, produtoProprio: true, temas: ['politica', 'justica'] },
+    { nome: 'Boris Casoy', apelidos: ['boris casoy', 'casoy'], legenda: ['casoi', 'casoe'], buscas: ['Boris Casoy livro', 'Boris Casoy'], exige: ['casoy'], temas: ['politica'] },
+    // El Gato (Free Fire, jogo feito com IA, "Craude") e El Rato: SEM "El Gato livro" (a busca traz Elgato Stream Deck e livro de gato).
+    // Sem prova de venda: são produtos do que eles fazem (game, streaming, IA), só valem na live de games/IA deles.
+    { nome: 'El Gato', apelidos: ['el gato', 'elgato'], legenda: ['gato'], buscas: ['Headset gamer', 'Teclado mecânico gamer', 'Mouse gamer', 'Livro inteligência artificial', 'Livro programação Python'], exige: ['gamer'], exigePorBusca: true, produtoProprio: true, temas: ['games', 'tecnologia'] },
+    { nome: 'El Rato', apelidos: ['el rato', 'elrato'], legenda: ['rato'], buscas: ['Headset gamer', 'Teclado mecânico gamer', 'Mouse gamer', 'Livro inteligência artificial', 'Livro programação Python'], exige: ['gamer'], exigePorBusca: true, produtoProprio: true, temas: ['games', 'tecnologia'] },
   ];
 
   // chaves: palavras que indicam o assunto | buscas: [texto da busca, palavras exigidas]
@@ -135,6 +148,9 @@
       buscas: [
         ['Alexandre de Moraes livro', [['moraes']]],
         ['Livro STF Supremo Tribunal Federal', [['livro', 'box'], ['stf', 'supremo']]],
+        // 15/12: o time marcou "Caneca STF Barroso e Gilmar Mendes" (corte do Gilmar, pCXV-jRMYLc) e "Camiseta Meme STF Vorcaro" (c7FMUCRrEWc)
+        ['Caneca STF', [['caneca'], ['stf', 'supremo']]],
+        ['Camiseta meme STF', [['camiseta', 'camisa'], ['stf', 'supremo']]],
         ['Constituição Federal', [['constituicao']]],
         ['Livro Direito Constitucional', [['livro', 'manual', 'curso'], ['constitucional']]],
         ['Vade Mecum', [['vade mecum']]],
@@ -349,7 +365,7 @@
     },
     'tecnologia': {
       nome: 'Tecnologia',
-      chaves: ['inteligencia artificial', 'ia', 'tecnologia*', 'celular*', 'iphone', 'computador*', 'programacao', 'chatgpt', 'robo*', 'algoritmo*', 'internet', 'redes sociais', 'rede social'],
+      chaves: ['inteligencia artificial', 'ia', 'tecnologia*', 'celular*', 'iphone', 'computador*', 'programacao', 'chatgpt', 'claude', 'craude', 'grok', 'gemini', 'robo*', 'algoritmo*', 'internet', 'redes sociais', 'rede social'],
       buscas: [
         ['Livro inteligência artificial', [['livro'], ['inteligencia artificial', 'ia', 'algoritmo*', 'tecnologia']]],
         ['Fone bluetooth', [['fone'], ['bluetooth', 'sem fio']]],
@@ -419,6 +435,11 @@
   // chaves = palavras que contam na fala (com * = começa com); buscas = [texto, palavras exigidas no produto].
   // Só entra o que for falado pelo menos 2 vezes; o mais falado vem primeiro.
   const MAPA_FALA = [
+    // 15/12: caso Banco Master / Vorcaro (notícia do mês): camiseta meme com a marca, como o Cortes do Flow marcou (c7FMUCRrEWc)
+    { chaves: ['banco master', 'vorcaro'], buscas: [['Camiseta Banco Master', [['camiseta', 'camisa'], ['master']]]] },
+    // 16/12: brincadeiras do PCD Show (Jenga, Nerf aparecem nos títulos dos episódios do Flow Podcast). Só entram se forem FALADAS no corte.
+    { chaves: ['jenga'], buscas: [['Jogo Jenga', [['jenga']]]] },
+    { chaves: ['nerf'], buscas: [['Lançador Nerf', [['nerf']]]] },
     { chaves: ['impost*', 'tribut*', 'carga tributaria', 'receita federal', 'sonega*'], buscas: [['Livro sistema tributário brasileiro', [['livro'], ['tribut*', 'imposto*']]], ['Livro planejamento tributário', [['livro'], ['tribut*']]]] },
     { chaves: ['divida*', 'endivid*', 'calote*', 'credito', 'juros', 'emprestimo*'], buscas: [['Livro como sair das dívidas', [['livro'], ['divida*', 'endivid*', 'financ*']]], ['Livro finanças pessoais', [['livro'], ['financ*']]]] },
     { chaves: ['empresari*', 'microempres*', 'pequena* empresa*', 'pme', 'empreend*', 'padaria*'], buscas: [['Livro gestão de pequenas empresas', [['livro'], ['empresa*', 'gestao', 'negocio*']]], ['Livro empreendedorismo', [['livro'], ['empreend*', 'negocio*', 'empresa*']]]] },
@@ -451,7 +472,8 @@
     { chaves: ['biblia', 'igreja*', 'jesus', 'fe crista'], buscas: [['Bíblia Sagrada', [['biblia']]]] },
     { chaves: ['impressora 3d', 'impressoras 3d', 'impressao 3d', 'filamento*'], buscas: [['Impressora 3D', [['impressora'], ['3d']], ['caneta']], ['Filamento PLA', [['filamento']]]] },
     { chaves: ['redes sociais', 'rede social', 'tiktok', 'vicio em tela', 'vicio no celular', 'dopamina'], buscas: [['Livro Nação Dopamina', [['dopamina']]], ['Livro vício em redes sociais', [['livro'], ['redes sociais', 'digital', 'celular']]]] },
-    { chaves: ['inteligencia artificial', 'chatgpt', 'robo*', 'automacao'], buscas: [['Livro inteligência artificial', [['livro'], ['inteligencia artificial', 'ia']]]] },
+    // 16/12: o corte do El Gato fala "Craude"/Claude/Grok (live "Usuários de Craude", 17/12)
+    { chaves: ['inteligencia artificial', 'chatgpt', 'claude', 'craude', 'grok', 'robo*', 'automacao'], buscas: [['Livro inteligência artificial', [['livro'], ['inteligencia artificial', 'ia']]]] },
     { chaves: ['videogame*', 'playstation', 'xbox', 'nintendo', 'ps5'], buscas: [['Controle PS5 DualSense', [['dualsense', 'controle']]], ['Headset gamer', [['headset']]]] },
     { chaves: ['nutric*', 'nutricionist*', 'gordura*', 'carboidrat*', 'insulina', 'jejum', 'acucar', 'low carb', 'cetogenic*', 'keto', 'emagrec*', 'obesidade', 'glicose', 'diabet*', 'colesterol', 'trigo', 'gluten'], buscas: [['Livro nutrição', [['livro'], ['nutric*', 'alimenta*', 'dieta*']]], ['Livro low carb', [['livro'], ['low carb', 'cetogenic*', 'carboidrat*']]], ['Livro jejum intermitente', [['livro'], ['jejum']]], ['Barriga de Trigo William Davis', [['barriga de trigo']]]] },
     { chaves: ['cortisol', 'hormoni*', 'testosteron*', 'estrogeni*', 'tireoide', 'endocrin*', 'menopausa', 'reposicao hormonal'], buscas: [['Livro hormônios', [['livro'], ['hormoni*', 'endocrin*', 'cortisol', 'tireoide']]], ['Livro saúde hormonal', [['livro'], ['hormon*', 'saude']]]] },
@@ -604,7 +626,7 @@
     lista = lista.filter(x => !lista.some(y => y !== x && y.frase.length > x.frase.length && (' ' + y.frase + ' ').includes(' ' + x.frase + ' ') && y.n >= x.n * 0.6));
     return lista.sort((x, y) => (y.n * y.frase.split(' ').length) - (x.n * x.frase.split(' ').length));
   }
-  function assuntosDaFala(segs) {
+  function assuntosDaFala(segs, titulo) {
     const limpos = semPropaganda(segs);
     if (!limpos.length) return [];
     const texto = limpos.map(x => x.texto).join(' ');
@@ -618,13 +640,16 @@
       const n = frequencia(texto, e.chaves);
       // assunto só vale com 2 palavras-chave DIFERENTES ou falado 3 vezes ("meu Deus" 2× não é corte de Bíblia)
       const distintas = n >= 2 ? e.chaves.filter(k => frequencia(texto, [k]) > 0).length : 0;
-      if ((n >= 3 || (n >= 2 && distintas >= 2)) && n >= minimo) out.push({ n, buscas: e.buscas, chaves: e.chaves, tempo: momentoNaFala(limpos, e.chaves) });
+      if ((n >= 3 || (n >= 2 && distintas >= 2)) && n >= minimo && !soDePassagem(limpos, e.chaves, minutos, titulo)) out.push({ n, buscas: e.buscas, chaves: e.chaves, tempo: momentoNaFala(limpos, e.chaves) });
     }
     out.sort((a, b) => b.n - a.n);
     const cobertas = out.flatMap(o => o.chaves);
     // expressões repetidas (3+ vezes) que o dicionário não cobre viram "livro <expressão>" — sempre com "livro" exigido
     // e com as palavras INTEIRAS; frase de enchimento ("dois minutos", "consegue parar", "ponto de vista") fica de fora
-    const extras = expressoesDaFala(texto).filter(x => x.n >= Math.max(3, minimo) && !ehFraseVazia(x.frase)&& !cobertas.some(c => norm(c.replace(/\*/g, '')) === x.frase)).slice(0, 3).map(x => {
+    // 16/12: nome completo de pessoa comum ("Paulo Henrique Costa", ex-presidente do BRB) não tem livro: "livro paulo henrique costa"
+    // dava "Nenhum resultado" no Studio e deixava o painel com "faltam 1". Dois primeiros nomes seguidos + sobrenome = pessoa.
+    const nomeDePessoa = f => { const w = f.split(' '); return w.length >= 3 && PRIMEIROS_NOMES.has(w[0]) && PRIMEIROS_NOMES.has(w[1]); };
+    const extras = expressoesDaFala(texto).filter(x => x.n >= Math.max(3, minimo) && !ehFraseVazia(x.frase) && !nomeDePessoa(x.frase) && !cobertas.some(c => norm(c.replace(/\*/g, '')) === x.frase) && !soDePassagem(limpos, [x.frase], minutos, titulo)).slice(0, 3).map(x => {
       const fortes = palavrasFortes(x.frase);
       return { n: x.n, expressao: true, chaves: [x.frase], tempo: momentoNaFala(limpos, [x.frase]), buscas: [[(/^livros? /.test(x.frase) ? '' : 'livro ') + x.frase, [['livro', 'livros'], ...fortes.map(w => [w, w + 's'])]]] };
     });
@@ -702,7 +727,7 @@
       if (!pareceNomes) { tema = parte; parte = ''; }
     }
     const nomes = parte.split(/\s*(?:\+|&|,|\se\s)\s*/i).map(n => n.replace(/[\[\]()]/g, '').trim())
-      .filter(n => n.length >= 2 && n.split(/\s+/).length <= 5 && !APRESENTADORES.includes(norm(n)) && !/^flow\b/i.test(n));
+      .filter(n => n.length >= 2 && n.split(/\s+/).length <= 5 && !APRESENTADORES.includes(norm(n)) && !/^flow\b/i.test(n) && !/^(jornal especial|jornal|especial|pcd show|pcd|special talks)$/.test(norm(n)));
     return { nomes: [...new Set(nomes)].slice(0, 4), tema, apelidos };
   }
   const nomeDoEpisodio = t => nomesDoEpisodio(t).nomes[0] || null;
@@ -789,8 +814,10 @@
     };
     const naoEConvidado = c => !convidados.some(g => temAlgum(g.nome, c.apelidos));
     const citadosTitulo = CITADOS.filter(c => temAlgum(titulo, c.apelidos) && naoEConvidado(c));
+    // (15/12) citado só numa conversa de passagem (Trump 3× em 30 s no começo do corte) não vale
+    const minutosCorte = minutosDaFala(segsLimpos);
     const citadosFala = CITADOS.filter(c => !citadosTitulo.includes(c) && naoEConvidado(c)).map(c => ({ c, n: vezesNaFala(c) }))
-      .filter(x => x.n >= 2).sort((a, b) => b.n - a.n).slice(0, 3).map(x => x.c);
+      .filter(x => x.n >= 2 && !soDePassagem(segsLimpos, x.c.apelidos, minutosCorte, titulo)).sort((a, b) => b.n - a.n).slice(0, 3).map(x => x.c);
     const citados = [...citadosTitulo, ...citadosFala];
     convidados.sort((a, b) => b.pontos - a.pontos);
     const temas = [];
@@ -800,9 +827,10 @@
       if (textoWiki) pontos += Math.min(2, contar(textoWiki, t.chaves)); // profissão do convidado (Wikipédia)
       for (const c of convidados) if ((c.temas || []).includes(id)) pontos += 2; // assunto típico do convidado
       // a fala do corte (legenda automática) conta como assunto DO CORTE
-      const naFala = falaLimpa ? frequencia(falaLimpa, t.chaves) : 0;
-      pontos += Math.min(6, naFala);
       const noTitulo = contar(titulo || '', t.chaves) > 0;
+      let naFala = falaLimpa ? frequencia(falaLimpa, t.chaves) : 0;
+      if (naFala && !noTitulo && soDePassagem(segsLimpos, t.chaves, minutosCorte, titulo)) naFala = 0; // papo de passagem (15/12)
+      pontos += Math.min(6, naFala);
       const doCorte = noTitulo || naFala >= 3;
       // fora = pontos que NÃO vêm da fala (título, episódio, tags, Wikipédia, convidado)
       if (pontos >= 1) temas.push({ id, nome: t.nome, pontos: pontos + (doCorte ? 10 : 0), doCorte, naFala, noTitulo, fora: pontos - Math.min(6, naFala) });
@@ -833,7 +861,7 @@
     const ambos = doTitulo.filter(w => fala.some(f => f.startsWith(w.slice(0, 5))));
     // com legenda: só palavras FALADAS (as do título que ninguém fala, tipo "conflitos", "poderia", ficam de fora)
     const palavras = transcricao && fala.length ? [...new Set([...fala.slice(0, 4), ...ambos])].slice(0, 4) : [...new Set([...ambos, ...fala.slice(0, 3), ...doTitulo])].slice(0, 4);
-    return { citados, convidados: convidados.slice(0, 4), temas: temasFinais, palavras, fala, livros: segs ? livrosCitados(semPropaganda(segs)) : [], assuntos: segs ? assuntosDaFala(segs) : [], falaTexto: falaLimpa, segsFala: segsLimpos, jogos: jogosDaFala(titulo, falaLimpa, segsLimpos) };
+    return { citados, convidados: convidados.slice(0, 4), temas: temasFinais, palavras, fala, livros: segs ? livrosCitados(semPropaganda(segs)) : [], assuntos: segs ? assuntosDaFala(segs, titulo) : [], falaTexto: falaLimpa, segsFala: segsLimpos, jogos: jogosDaFala(titulo, falaLimpa, segsLimpos) };
   }
 
   // Transcrição de ARQUIVO (Premiere, programa de transcrição, etc.): .srt, .vtt ou .txt.
@@ -961,7 +989,8 @@
     if (fala) {
       const inicio = fala.slice(0, Math.max(1500, Math.floor(fala.length * 0.25)));
       const nome = '([' + MAIUSC + '][' + MINUSC + ']+(?:\\s+(?:de |da |do |dos |das )?[' + MAIUSC + '][' + MINUSC + ']+){1,3})';
-      const mf = new RegExp('\\b(?:conversar com|conversando com|conversa com|recebendo|receber|entrevistar|entrevistando|papo com|nosso convidado(?: de hoje)?(?: é)?|minha convidada(?: de hoje)?(?: é)?|meu convidado(?: de hoje)?(?: é)?)\\s+(?:o |a |os |as )?' + nome).exec(inicio);
+      // 16/12: + "hoje comigo (aqui/remotamente) Felipe Moura Brasil": o corte do Ibaneis/BRB não tem o nome dele no título
+      const mf = new RegExp('\\b(?:comigo(?: hoje| aqui| agora| remotamente| por video| por chamada)*|conversar com|conversando com|conversa com|recebendo|receber|entrevistar|entrevistando|papo com|nosso convidado(?: de hoje)?(?: é)?|minha convidada(?: de hoje)?(?: é)?|meu convidado(?: de hoje)?(?: é)?)\\s+(?:o |a |os |as )?' + nome).exec(inicio);
       if (mf && mf[1].split(/\s+/).filter(w => !/^(de|da|do|dos|das)$/.test(w)).every(palavraNome)) daFala = mf[1];
       // nome do título só vale se o primeiro nome aparecer com maiúscula na fala
       if (doTitulo && !new RegExp('\\b' + doTitulo.split(' ')[0] + '\\b').test(fala)) doTitulo = null;
@@ -1080,6 +1109,31 @@
     return out.slice(0, 6);
   }
   // Momento em que as palavras do produto mais aparecem na fala (janela de 60 s).
+  // Papo de ABERTURA: corte de 5+ min que COMEÇA no cumprimento do programa ("Salve, salve, família! Bem-vindos a mais
+  // um Flow News") tem um papo de abertura antes do assunto. Assunto que só é falado nos primeiros 2 min desse papo,
+  // não está no título e nunca volta, não é assunto do corte.
+  // 15/12: "Ibaneis, o esquema do Vorcaro e o sonho do BRB" (8:41) sugeriu Trump, Rússia e Estados Unidos por causa da
+  // conversa do G20 nos primeiros 1:48 (11 palavras de geopolítica, do 0:28 ao 1:34); depois o corte é só Banco Master/BRB/STF.
+  // Corte que começa direto no assunto (sem cumprimento) NÃO entra aqui: lá o começo é o assunto (a regra mais larga,
+  // "só nos primeiros 25%", tirou "Terapia de Choque" do corte da China e foi descartada).
+  // Sem horário na fala, não dá para saber: não corta.
+  function soDePassagem(segs, chaves, minutos, titulo) {
+    const MIN_MINUTOS = 5, ABERTURA_S = 120, CUMPRIMENTO_S = 20;
+    if (!(minutos >= MIN_MINUTOS) || !segs || !segs.length) return false;
+    if (titulo && temAlgum(titulo, chaves)) return false;
+    const t0 = segs.find(sg => Number.isFinite(sg.ini));
+    if (!t0) return false;
+    const comeco = norm(segs.filter(sg => Number.isFinite(sg.ini) && sg.ini - t0.ini < CUMPRIMENTO_S).map(sg => sg.texto).join(' '));
+    if (!/\b(bem vindos?|salve salve|boa noite|boa tarde|bom dia|sejam bem)\b/.test(comeco)) return false;
+    let fim = null;
+    for (const sg of segs) if (Number.isFinite(sg.ini) && frequencia(sg.texto, chaves)) fim = sg.ini;
+    if (fim === null) return false;
+    return fim - t0.ini < ABERTURA_S;
+  }
+  function minutosDaFala(segs) {
+    const v = (segs || []).filter(s => Number.isFinite(s.ini));
+    return v.length ? (v[v.length - 1].ini - v[0].ini) / 60 : 0;
+  }
   function momentoNaFala(segs, chaves) {
     if (!segs || !segs.length || !chaves || !chaves.length) return null;
     const hits = segs.map(sg => ({ t: sg.ini, n: frequencia(sg.texto, chaves) })).filter(h => h.n > 0);
@@ -1340,7 +1394,9 @@
     const vezes = w => (texto.match(new RegExp(' ' + w + 's? ', 'g')) || []).length;
     return (lista || []).filter(a => {
       const ws = [...new Set([...palavrasFortes(a.nome || ''), ...palavrasFortes(a.busca || '')])]
-        .filter(w => w.length >= 4 && !VAZIAS.has(w) && !FALA_VAZIAS.has(w) && !SEM_PESO.includes(w) && !PALAVRAS_DE_LOJA.has(w) && !/\d/.test(w));
+        .filter(w => w.length >= 4 && !VAZIAS.has(w) && !FALA_VAZIAS.has(w) && !SEM_PESO.includes(w) && !PALAVRAS_DE_LOJA.has(w) && !GENERICAS.has(w) && !/\d/.test(w));
+      // (15/12) GENERICAS ("estado", "politica", "governo"…) também não ligam produto a corte: "Teoria Geral do Estado e
+      // Ciência Política" voltou no corte do Ibaneis/BRB só por "estado" e "política" falados de passagem.
       const faladas = ws.filter(w => vezes(w) > 0);
       if (faladas.length >= 2) return true;
       if (ws.length === 1 && faladas.length === 1 && vezes(faladas[0]) >= 2) return true;
@@ -2850,11 +2906,11 @@
     const todosArq = [];
     // qualquer pasta (cada colega organiza de um jeito): entra até 3 subpastas para dentro; para em 30 mil itens
     let vistos = 0;
-    const varre = async (dir, nivel) => {
+    const varre = async (dir, nivel, onde) => {
       for await (const [nome, item] of dir.entries()) {
         if (++vistos > 30000) return;
         // subpasta que não abre (sem permissão etc.) é pulada; só a pasta escolhida dá erro
-        if (item.kind === 'directory') { if (nivel < 3 && !/^(\.|node_modules|\$|backup_)/i.test(nome)) { try { await varre(item, nivel + 1); } catch {} } continue; }
+        if (item.kind === 'directory') { if (nivel < 3 && !/^(\.|node_modules|\$|backup_)/i.test(nome)) { try { await varre(item, nivel + 1, onde + '/' + nome); } catch {} } continue; }
         if (!/\.(srt|vtt|txt)$/i.test(nome)) continue;
         const semExt = nome.replace(/\.(transcricao\.|prompt_chatgpt\.)?(srt|vtt|txt)$/i, '').replace(/\.(transcricao|prompt_chatgpt)$/i, '');
         const n = norm(semExt);
@@ -2875,10 +2931,10 @@
         if (alvoN && nota && nota < 100 && copia(semExt) !== copia(base)) nota = 0;
         let comumTitulo = 0; for (const w of palavras(semExt)) if (pt.has(w)) comumTitulo++;
         const extra = (/\.srt$/i.test(nome) ? 3 : /\.vtt$/i.test(nome) ? 2 : 0) - (/prompt|youtube\.txt|metadados|descri/i.test(nome) ? 12 : 0);
-        todosArq.push({ nome, item, nota, notaNome: nota, extra, comumTitulo, base: n });
+        todosArq.push({ nome, item, nota, notaNome: nota, extra, comumTitulo, base: n, onde });
       }
     };
-    await varre(h, 0);
+    await varre(h, 0, '');
     for (const a of todosArq) { try { a.arq = await a.item.getFile(); a.data = a.arq.lastModified; } catch { a.data = 0; } }
     const agora = Date.now();
     // 1) pelo NOME (do arquivo do vídeo ou do título). Sem duração do vídeo, fica só nisso.
@@ -2895,9 +2951,13 @@
         if (conf.ok === true && conf.exata) a.nota = Math.max(a.nota, 60) + 40 + Math.min(10, a.comumTitulo * 2);
         else if (conf.ok === true) a.nota = Math.max(a.nota, 45) + 20 + Math.min(10, a.comumTitulo * 2);
       }
-      // o .txt diz "Duração: 11:47" e o vídeo tem outra: o .srt e o pedido do mesmo nome também são do outro vídeo
-      const basesErradas = new Set(lista.filter(a => a.dur && a.dur.ok === false && a.dur.exata).map(a => a.base));
-      return lista.filter(a => a.nota > 0 && !basesErradas.has(a.base));
+      // o .txt diz "Duração: 11:47" e o vídeo tem outra: o .srt e o pedido do mesmo nome NA MESMA PASTA também são do
+      // outro vídeo. Só na mesma pasta: sobra velha em Postados\Transcrições não derruba a certa em Transcrições (14/12).
+      const chave = a => a.onde + '|' + a.base;
+      const certa = a => a.dur && a.dur.ok === true && a.dur.exata; // o próprio arquivo diz a duração deste vídeo
+      const erradas = new Set(lista.filter(a => a.dur && a.dur.ok === false && a.dur.exata).map(chave));
+      const certas = new Set(lista.filter(certa).map(chave));
+      return lista.filter(a => a.nota > 0 && (certas.has(chave(a)) || !erradas.has(chave(a))));
     };
     if (temDur) candidatos = await conferir(candidatos);
     // 2) pela DURAÇÃO, só quando o Studio NÃO mostra o nome do arquivo (e só se bater certinho; empate = não chuta).
@@ -2912,6 +2972,14 @@
         porTamanho = notaBase(bases[0]) > notaBase(bases[1]) ? porTamanho.filter(a => a.base === bases[0]) : [];
       }
       candidatos = porTamanho;
+    }
+    // 3) vídeo "… (2)" (render refeito) sem transcrição com o "(2)": serve a do mesmo nome sem o número, mas só se o
+    //    arquivo disser a MESMA duração deste vídeo ("Duração: 10:12"). Erik 15/12: Palantir (2).
+    const semNumero = alvoN && /\(\d+\)\s*$/.test(base) ? norm(base.replace(/\s*\(\d+\)\s*$/, '')) : '';
+    if (!candidatos.length && temDur && semNumero) {
+      const mesmas = todosArq.filter(a => a.base === semNumero);
+      mesmas.forEach(a => { a.nota = a.notaNome = 60; });
+      candidatos = (await conferir(mesmas)).filter(a => a.dur && a.dur.ok === true && a.dur.exata);
     }
     if (!candidatos.length) return null;
     candidatos.forEach(a => { a.nota += a.extra; });
